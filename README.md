@@ -53,6 +53,8 @@ You can also check packages for your specific role only (e.g., `python check_env
 .
 ├── config/
 │   └── labels.json              # Canonical 8-class gesture & robot action mapping
+├── docs/
+│   └── examples/                # Visual reference thumbnails for all 8 gesture classes
 ├── data_pipeline/               # [Role 1] Dataset curation, manifest, landmark extraction
 │   ├── README.md                # Detailed Role 1 pipeline & data-handoff guide
 │   ├── extract_landmarks.py     # extract_landmarks(image) -> (raw_vec, norm_vec, hand_detected)
@@ -121,16 +123,16 @@ raw_vec, norm_vec, hand_detected = extract_landmarks(frame_bgr)
 
 ### 1. Gesture Classes (`config/labels.json`)
 
-| `label_id` | `name` | Hand Pose Definition | Robot Action |
-| :---: | :--- | :--- | :--- |
-| `0` | `stop` | Open palm facing camera (all 5 fingers extended) | Halt immediately (`v = 0, w = 0`) |
-| `1` | `forward` | Index finger pointing up (other fingers curled) | Move forward (`v = +v_curr, w = 0`) |
-| `2` | `backward` | Closed fist (all fingers curled) | Move backward (`v = -v_curr, w = 0`) |
-| `3` | `left` | Two-finger gun pointing to user's left *(points right in unmirrored camera view; index & middle extended, thumb up)* | Turn left (`v = 0, w = +w_turn`) |
-| `4` | `right` | Two-finger gun pointing to user's right *(points left in unmirrored camera view; index & middle extended, thumb up)* | Turn right (`v = 0, w = -w_turn`) |
-| `5` | `speed_up` | Thumbs up (other fingers curled) | Increase speed (`v_curr += step`) |
-| `6` | `slow_down` | Thumbs down (other fingers curled) | Decrease speed (`v_curr -= step`) |
-| `7` | `no_or_other_gesture` | No hand in frame, or any non-command gesture (e.g., peace sign, relaxed hand) | `NO_COMMAND` (do nothing) |
+| `label_id` | `name` | Example | Hand Pose Definition | Robot Action |
+| :---: | :--- | :---: | :--- | :--- |
+| `0` | `stop` | <img src="docs/examples/0_stop.jpg" width="96" alt="stop" /> | Open palm facing camera (all 5 fingers extended) | Halt immediately (`v = 0, w = 0`) |
+| `1` | `forward` | <img src="docs/examples/1_forward.jpg" width="96" alt="forward" /> | Index finger pointing up (other fingers curled) | Move forward (`v = +v_curr, w = 0`) |
+| `2` | `backward` | <img src="docs/examples/2_backward.jpg" width="96" alt="backward" /> | Closed fist (all fingers curled) | Move backward (`v = -v_curr, w = 0`) |
+| `3` | `left` | <img src="docs/examples/3_left.jpg" width="96" alt="left" /> | Two-finger gun pointing to user's left *(points right in unmirrored camera view; index & middle extended, thumb up)* | Turn left (`v = 0, w = +w_turn`) |
+| `4` | `right` | <img src="docs/examples/4_right.jpg" width="96" alt="right" /> | Two-finger gun pointing to user's right *(points left in unmirrored camera view; index & middle extended, thumb up)* | Turn right (`v = 0, w = -w_turn`) |
+| `5` | `speed_up` | <img src="docs/examples/5_speed_up.jpg" width="96" alt="speed_up" /> | Thumbs up (other fingers curled) | Increase speed (`v_curr += step`) |
+| `6` | `slow_down` | <img src="docs/examples/6_slow_down.jpg" width="96" alt="slow_down" /> | Thumbs down (other fingers curled) | Decrease speed (`v_curr -= step`) |
+| `7` | `no_or_other_gesture` | <img src="docs/examples/7_no_or_other_gesture.jpg" width="96" alt="no_or_other_gesture" /> | No hand in frame, relaxed/occluded hand, or any non-command gesture (e.g., peace sign, OK, rock) | `NO_COMMAND` (do nothing) |
 
 > **Important Orientation Note:** Because `forward`, `left`, `right`, `speed_up`, and `slow_down` depend on hand direction, **do not normalize rotation** in landmarks (position & scale normalization only) and **do not use horizontal flip or large rotations** (> ±15°) in CNN image augmentation.
 
