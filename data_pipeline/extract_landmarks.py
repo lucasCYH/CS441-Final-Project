@@ -149,7 +149,7 @@ class HandLandmarkExtractor:
         except ImportError as exc:
             raise ImportError(
                 "mediapipe is not installed. Install dependencies with:\n"
-                "  pip install -r data_pipeline/requirements.txt"
+                "  pip install -r requirements.txt"
             ) from exc
 
         self._mp = mp

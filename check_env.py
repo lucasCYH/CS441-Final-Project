@@ -89,8 +89,7 @@ def main() -> int:
         return 1
 
     if missing:
-        req_file = "data_pipeline/requirements.txt" if args.role == 1 else "requirements.txt"
-        print(f"\nSome packages are missing. Install them with:\n  pip install -r {req_file}")
+        print("\nSome packages are missing. Install them with:\n  pip install -r requirements.txt")
         return 1
 
     print("\nEnvironment check PASSED!")

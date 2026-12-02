@@ -13,7 +13,7 @@ This folder contains the data curation, manifest generation, subject-disjoint sp
 python3.11 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
-pip install -r data_pipeline/requirements.txt
+pip install -r requirements.txt
 ```
 
 ### Windows PowerShell (`venv`)
@@ -21,14 +21,14 @@ pip install -r data_pipeline/requirements.txt
 py -3.11 -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r data_pipeline/requirements.txt
+pip install -r requirements.txt
 ```
 
 ### Conda (Any OS)
 ```bash
 conda create -n cs441-gesture python=3.11 -y
 conda activate cs441-gesture
-pip install -r data_pipeline/requirements.txt
+pip install -r requirements.txt
 ```
 
 Verify installation from the **repository root**:
@@ -72,31 +72,17 @@ data_pipeline/raw/
 
 ---
 
-## 3. Contributing Test Photos (For All Teammates)
-
-To satisfy the CS 441 requirement that `test` photos are self-collected and subject-disjoint from `train/val`:
-
-1. Make sure your `subject_id` (e.g., `member_01`, `friend_01`) is **NOT** in `train_val/`.
-2. Take ~10–15 static photos per class (`0`–`7`) across varied angles, lighting (`bright`/`normal`/`dim`), and backgrounds (`plain`/`cluttered`).
-3. Either take phone photos sorted into `<subject_id>/<label_name>/`, **or** use the built-in static-photo webcam helper (no video files saved):
-   ```bash
-   python -m data_pipeline.capture_photos --pool test --subject member_01 --lighting normal --background plain
-   ```
-   - Keys: `0`–`7` select class, `SPACE` snap photo, `l` cycle lighting, `b` cycle background, `q` quit.
-
----
-
-## 4. Running the Full Role 1 Pipeline
+## 3. Running the Full Role 1 Pipeline
 
 Run all commands from the **repository root**.
 
-### Step A: Import HaGRID Sample 30k from Hugging Face (Covers 6/8 Classes + Negatives)
+### Step A: Import HaGRID Sample 30k + Anoshal Left/Right
 ```bash
-python -m data_pipeline.import_hagrid --per-class 800 --neg-ratio 1.3
+python -m data_pipeline.import_hagrid --per-class 800 --test-per-class 200 --neg-ratio 1.3
+python -m data_pipeline.import_anoshal_lr --per-class 800 --test-per-class 200 --border-px 8
 ```
-This downloads `cj-mills/hagrid-sample-30k-384p` via Hugging Face, preserves `user_id` for subject-disjoint splits, skips ambiguous classes (`mute`, `stop_inverted`), and automatically generates all 4 subtypes of class `7` (`no_or_other_gesture`): hard negatives, `no_gesture` relaxed-hand crops, empty background crops, and partial/blurred/occluded variants.
-
-> **Note:** Classes `3: left` and `4: right` are not in HaGRID v1 and must be added under `data_pipeline/raw/train_val/` and `data_pipeline/raw/test/`.
+- `import_hagrid.py` downloads `cj-mills/hagrid-sample-30k-384p` via Hugging Face, preserves `user_id` for subject-disjoint splits, skips ambiguous classes (`mute`, `stop_inverted`), and generates all 4 subtypes of class `7` (`no_or_other_gesture`): hard negatives, `no_gesture` relaxed-hand crops (≥ 80 px), empty background crops (≥ 80 px), and partial/blurred/occluded variants.
+- `import_anoshal_lr.py` strips the 8 px OpenCV border and maps folders to the unmirrored robot-camera perspective (user's left → image right; user's right → image left).
 
 ### Step A2: (Optional) Standalone Zero-Video Negative Generators
 ```bash
@@ -138,7 +124,7 @@ Outputs:
 
 ---
 
-## 5. Output Contracts for Teammates
+## 4. Output Contracts for Teammates
 
 ### Role 2 (`models_landmark/`): `.npz` Feature Files
 Both `landmarks_raw.npz` and `landmarks_norm.npz` contain identical keys and ordering:

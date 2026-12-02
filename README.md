@@ -35,7 +35,6 @@ conda activate cs441-gesture
 pip install -r requirements.txt
 ```
 
-> **Role 1 Lightweight Install:** If you only need the data & landmark pipeline (no PyTorch), install `pip install -r data_pipeline/requirements.txt` instead.  
 > **Role 3 (GPU / Colab):** If training CNNs with a CUDA GPU, install the CUDA-enabled PyTorch wheel from [pytorch.org](https://pytorch.org/get-started/locally/) before running `pip install -r requirements.txt`.
 
 ### Verify Your Setup
@@ -56,20 +55,18 @@ You can also check packages for your specific role only (e.g., `python check_env
 │   └── labels.json              # Canonical 8-class gesture & robot action mapping
 ├── data_pipeline/               # [Role 1] Dataset curation, manifest, landmark extraction
 │   ├── README.md                # Detailed Role 1 pipeline & data-handoff guide
-│   ├── requirements.txt         # Lightweight Role 1 dependencies
 │   ├── extract_landmarks.py     # extract_landmarks(image) -> (raw_vec, norm_vec, hand_detected)
 │   ├── build_manifest.py        # Subject-disjoint split, manifest.csv & dataset_stats.json
 │   ├── export_landmarks.py      # Batch export to landmarks_raw.npz & landmarks_norm.npz
 │   ├── import_hagrid.py         # Download & curate HaGRID Sample 30k from Hugging Face
+│   ├── import_anoshal_lr.py     # Import border-cropped left/right images (unmirrored view)
 │   ├── generate_negatives.py    # Zero-video negative sample generator (class 7)
-│   ├── capture_photos.py        # Optional webcam static-photo capture helper
 │   └── tests/test_pipeline.py   # Unit & smoke tests
 ├── models_landmark/             # [Role 2] KNN, MLP, normalization ablation, preds_*.csv
 ├── models_image/                # [Role 3] CNN / transfer learning, Grad-CAM, preds_cnn.csv
 ├── eval_and_robot/              # [Role 4] Safety thresholding, unified eval, robot demo
 ├── check_env.py                 # Environment sanity checker for all roles
-├── requirements.txt             # Full shared project dependencies
-└── Team_Division.md             # Original team role breakdown
+└── requirements.txt             # Shared project dependencies
 ```
 
 > **Git & Dataset Distribution:** `.gitignore` excludes `.venv/`, `data_pipeline/raw/`, and `data_pipeline/images/`.
