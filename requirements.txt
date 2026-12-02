@@ -1,0 +1,24 @@
+# Shared dependencies for CS 441 Hand Gesture Recognition project
+# Recommended Python version: 3.10 or 3.11 (best MediaPipe + PyTorch compatibility)
+
+# --- Role 1: Data pipeline & landmark extraction ---
+numpy>=1.24,<3
+pandas>=2.0
+Pillow>=10.0
+opencv-python>=4.8
+mediapipe>=0.10.14
+tqdm>=4.66
+datasets>=2.18
+huggingface_hub>=0.23
+
+# --- Role 2 & Role 3: ML / DL models ---
+scikit-learn>=1.3
+joblib>=1.3
+torch>=2.1
+torchvision>=0.16
+
+# --- Role 4: Evaluation, plots & robot demo ---
+matplotlib>=3.8
+seaborn>=0.13
+# Optional for 2D interactive simulator (uncomment if Role 4 uses Pygame):
+# pygame>=2.5

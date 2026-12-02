@@ -1,0 +1,42 @@
+{
+  "0": {
+    "name": "stop",
+    "pose": "Open palm facing camera (all 5 fingers extended)",
+    "robot_action": "Halt immediately (v = 0, w = 0)"
+  },
+  "1": {
+    "name": "forward",
+    "pose": "Index finger pointing up (other fingers curled)",
+    "robot_action": "Move forward (v = +v_curr, w = 0)"
+  },
+  "2": {
+    "name": "backward",
+    "pose": "Closed fist (all fingers curled)",
+    "robot_action": "Move backward (v = -v_curr, w = 0)"
+  },
+  "3": {
+    "name": "left",
+    "pose": "Two-finger gun pointing to user's left (points right in unmirrored camera view; index & middle fingers extended, thumb up, ring & pinky curled)",
+    "robot_action": "Turn left (v = 0, w = +w_turn)"
+  },
+  "4": {
+    "name": "right",
+    "pose": "Two-finger gun pointing to user's right (points left in unmirrored camera view; index & middle fingers extended, thumb up, ring & pinky curled)",
+    "robot_action": "Turn right (v = 0, w = -w_turn)"
+  },
+  "5": {
+    "name": "speed_up",
+    "pose": "Thumbs up (other fingers curled)",
+    "robot_action": "Increase speed level (v_curr += step)"
+  },
+  "6": {
+    "name": "slow_down",
+    "pose": "Thumbs down (other fingers curled)",
+    "robot_action": "Decrease speed level (v_curr -= step)"
+  },
+  "7": {
+    "name": "no_or_other_gesture",
+    "pose": "No hand in frame, or any non-command gesture (e.g., peace sign, relaxed hand)",
+    "robot_action": "NO_COMMAND (ignore)"
+  }
+}

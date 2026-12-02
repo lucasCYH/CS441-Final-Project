@@ -1,0 +1,74 @@
+{
+  "total_images": 8300,
+  "split_counts": {
+    "train": 5305,
+    "val": 1335,
+    "test": 1660
+  },
+  "unique_subjects_per_split": {
+    "train": 1938,
+    "val": 476,
+    "test": 1020
+  },
+  "class_by_split": {
+    "0_stop": {
+      "train": 620,
+      "val": 180,
+      "test": 200,
+      "total": 1000
+    },
+    "1_forward": {
+      "train": 648,
+      "val": 152,
+      "test": 200,
+      "total": 1000
+    },
+    "2_backward": {
+      "train": 632,
+      "val": 168,
+      "test": 200,
+      "total": 1000
+    },
+    "3_left": {
+      "train": 640,
+      "val": 160,
+      "test": 200,
+      "total": 1000
+    },
+    "4_right": {
+      "train": 640,
+      "val": 160,
+      "test": 200,
+      "total": 1000
+    },
+    "5_speed_up": {
+      "train": 631,
+      "val": 169,
+      "test": 200,
+      "total": 1000
+    },
+    "6_slow_down": {
+      "train": 638,
+      "val": 162,
+      "test": 200,
+      "total": 1000
+    },
+    "7_no_or_other_gesture": {
+      "train": 856,
+      "val": 184,
+      "test": 260,
+      "total": 1300
+    }
+  },
+  "negative_class_ratio": 0.1566,
+  "negative_ratio_within_cap_30pct": true,
+  "lighting_counts": {
+    "bright": 0,
+    "normal": 8300,
+    "dim": 0
+  },
+  "background_counts": {
+    "plain": 8300,
+    "cluttered": 0
+  }
+}
