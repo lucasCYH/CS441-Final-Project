@@ -1,0 +1,345 @@
+{
+  "selected": {
+    "settings": {
+      "n_neighbors": 1,
+      "metric": "cosine",
+      "weights": "uniform"
+    },
+    "validation_detected": {
+      "accuracy": 0.9048027444253859,
+      "macro_f1": 0.8967094644467946
+    }
+  },
+  "trials": [
+    {
+      "settings": {
+        "n_neighbors": 1,
+        "metric": "euclidean",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.8259005145797599,
+        "macro_f1": 0.8114996363762415
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 1,
+        "metric": "euclidean",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.8259005145797599,
+        "macro_f1": 0.8114996363762415
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 1,
+        "metric": "manhattan",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.7830188679245284,
+        "macro_f1": 0.768946162195511
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 1,
+        "metric": "manhattan",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.7830188679245284,
+        "macro_f1": 0.768946162195511
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 1,
+        "metric": "cosine",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.9048027444253859,
+        "macro_f1": 0.8967094644467946
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 1,
+        "metric": "cosine",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.9048027444253859,
+        "macro_f1": 0.8967094644467946
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 3,
+        "metric": "euclidean",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.8036020583190394,
+        "macro_f1": 0.7888943266067543
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 3,
+        "metric": "euclidean",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.823327615780446,
+        "macro_f1": 0.8089388000806985
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 3,
+        "metric": "manhattan",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.7761578044596913,
+        "macro_f1": 0.7616583292875974
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 3,
+        "metric": "manhattan",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.7933104631217839,
+        "macro_f1": 0.7778735218464201
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 3,
+        "metric": "cosine",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.8962264150943396,
+        "macro_f1": 0.8858709712837922
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 3,
+        "metric": "cosine",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.902229845626072,
+        "macro_f1": 0.8923493888684726
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 5,
+        "metric": "euclidean",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.8036020583190394,
+        "macro_f1": 0.7861769855086125
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 5,
+        "metric": "euclidean",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.8207547169811321,
+        "macro_f1": 0.8036068348387397
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 5,
+        "metric": "manhattan",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.7787307032590052,
+        "macro_f1": 0.7608440144833561
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 5,
+        "metric": "manhattan",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.7881646655231561,
+        "macro_f1": 0.7712295212032042
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 5,
+        "metric": "cosine",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.8850771869639794,
+        "macro_f1": 0.871084307510394
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 5,
+        "metric": "cosine",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.8987993138936535,
+        "macro_f1": 0.8884163047578814
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 9,
+        "metric": "euclidean",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.8053173241852487,
+        "macro_f1": 0.7870841958846577
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 9,
+        "metric": "euclidean",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.8173241852487135,
+        "macro_f1": 0.7993991600189827
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 9,
+        "metric": "manhattan",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.7701543739279588,
+        "macro_f1": 0.752634685629413
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 9,
+        "metric": "manhattan",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.7864493996569468,
+        "macro_f1": 0.7677878886803722
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 9,
+        "metric": "cosine",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.8756432246998285,
+        "macro_f1": 0.8595662049179584
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 9,
+        "metric": "cosine",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.8910806174957119,
+        "macro_f1": 0.8780524164788843
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 15,
+        "metric": "euclidean",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.7958833619210978,
+        "macro_f1": 0.775052819403167
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 15,
+        "metric": "euclidean",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.8138936535162951,
+        "macro_f1": 0.7934579128746958
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 15,
+        "metric": "manhattan",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.7632933104631218,
+        "macro_f1": 0.7429317982469461
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 15,
+        "metric": "manhattan",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.7778730703259005,
+        "macro_f1": 0.7584136428974858
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 15,
+        "metric": "cosine",
+        "weights": "uniform"
+      },
+      "validation_detected": {
+        "accuracy": 0.8704974271012007,
+        "macro_f1": 0.852021219133225
+      }
+    },
+    {
+      "settings": {
+        "n_neighbors": 15,
+        "metric": "cosine",
+        "weights": "distance"
+      },
+      "validation_detected": {
+        "accuracy": 0.885934819897084,
+        "macro_f1": 0.8702732389346968
+      }
+    }
+  ]
+}

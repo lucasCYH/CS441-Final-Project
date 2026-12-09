@@ -1,0 +1,97 @@
+{
+  "selected": {
+    "architecture": {
+      "features": 63,
+      "hidden": [
+        64
+      ],
+      "dropout": 0.0,
+      "batch_norm": false
+    },
+    "learning_rate": 0.003,
+    "class_weighted": false,
+    "best_epoch": 60,
+    "validation_detected": {
+      "macro_f1": 0.937908503042352,
+      "accuracy": 0.9425385934819898,
+      "loss": 0.229777529835701
+    }
+  },
+  "trials": [
+    {
+      "architecture": {
+        "features": 63,
+        "hidden": [
+          64
+        ],
+        "dropout": 0.0,
+        "batch_norm": false
+      },
+      "learning_rate": 0.003,
+      "class_weighted": false,
+      "best_epoch": 60,
+      "validation_detected": {
+        "macro_f1": 0.937908503042352,
+        "accuracy": 0.9425385934819898,
+        "loss": 0.229777529835701
+      }
+    },
+    {
+      "architecture": {
+        "features": 63,
+        "hidden": [
+          128,
+          64
+        ],
+        "dropout": 0.2,
+        "batch_norm": false
+      },
+      "learning_rate": 0.001,
+      "class_weighted": false,
+      "best_epoch": 58,
+      "validation_detected": {
+        "macro_f1": 0.9338452074003879,
+        "accuracy": 0.9382504288164666,
+        "loss": 0.2076319009065628
+      }
+    },
+    {
+      "architecture": {
+        "features": 63,
+        "hidden": [
+          128,
+          64
+        ],
+        "dropout": 0.2,
+        "batch_norm": true
+      },
+      "learning_rate": 0.001,
+      "class_weighted": false,
+      "best_epoch": 22,
+      "validation_detected": {
+        "macro_f1": 0.9362697448580442,
+        "accuracy": 0.9399656946826758,
+        "loss": 0.18832288682460785
+      }
+    },
+    {
+      "architecture": {
+        "features": 63,
+        "hidden": [
+          128,
+          64
+        ],
+        "dropout": 0.2,
+        "batch_norm": true
+      },
+      "learning_rate": 0.001,
+      "class_weighted": true,
+      "best_epoch": 14,
+      "validation_detected": {
+        "macro_f1": 0.9360825556504869,
+        "accuracy": 0.9399656946826758,
+        "loss": 0.19461451470851898
+      }
+    }
+  ]
+}
