@@ -1,4 +1,6 @@
-run,frozen,learning_rate,epochs_completed,selected_epoch,val_loss,val_accuracy
-models_image/runs/finetuned,False,0.0003,10,5,0.2601970082618059,0.9056179775280899
-models_image/runs/finetuned_lr1e4,False,0.0001,10,5,0.3260046002155079,0.8704119850187266
-models_image/runs/frozen,True,0.001,12,9,1.0542673186779246,0.5850187265917604
+run,frozen,learning_rate,epochs_completed,selected_epoch,val_loss,val_accuracy,image_size,dropout,label_smoothing,freeze_batchnorm,init_checkpoint
+models_image/runs/refine320,False,3e-05,10,9,0.24262945948915088,0.9430711610486892,320,0.4,0.1,False,models_image/cnn_model.pt
+models_image/runs/finetuned,False,0.0003,10,5,0.2601970082618059,0.9056179775280899,224,0.2,0.0,False,
+models_image/runs/refine224,False,3e-05,6,2,0.2919354937431073,0.903370786516854,224,0.2,0.0,True,models_image/cnn_model.pt
+models_image/runs/finetuned_lr1e4,False,0.0001,10,5,0.3260046002155079,0.8704119850187266,224,0.2,0.0,False,
+models_image/runs/frozen,True,0.001,12,9,1.0542673186779246,0.5850187265917604,224,0.2,0.0,False,

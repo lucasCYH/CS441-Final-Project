@@ -1,5 +1,5 @@
 split,condition,value,count,accuracy
-val,lighting,normal,1335,0.9056179775280899
-val,background,plain,1335,0.9056179775280899
-test,lighting,normal,1660,0.9234939759036145
-test,background,plain,1660,0.9234939759036145
+val,lighting,normal,1335,0.9430711610486892
+val,background,plain,1335,0.9430711610486892
+test,lighting,normal,1660,0.963855421686747
+test,background,plain,1660,0.963855421686747

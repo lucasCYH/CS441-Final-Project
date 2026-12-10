@@ -1,5 +1,5 @@
 {
-  "selected_run": "models_image/runs/finetuned",
+  "selected_run": "models_image/runs/refine320",
   "rationale": "Selected the lowest validation cross-entropy across the completed experiments; each run also selected its epoch by validation loss. No test predictions were used.",
   "manifest_sha256": "207cbcb7cefa70b418e32cb35d9589fa39d66f733de4aa7fe300da0cec373170",
   "candidates": [
@@ -10,16 +10,12 @@
       "epochs_completed": 10,
       "selected_epoch": 5,
       "val_loss": 0.2601970082618059,
-      "val_accuracy": 0.9056179775280899
-    },
-    {
-      "run": "models_image/runs/frozen",
-      "frozen": true,
-      "learning_rate": 0.001,
-      "epochs_completed": 12,
-      "selected_epoch": 9,
-      "val_loss": 1.0542673186779246,
-      "val_accuracy": 0.5850187265917604
+      "val_accuracy": 0.9056179775280899,
+      "image_size": 224,
+      "dropout": 0.2,
+      "label_smoothing": 0.0,
+      "freeze_batchnorm": false,
+      "init_checkpoint": null
     },
     {
       "run": "models_image/runs/finetuned_lr1e4",
@@ -28,7 +24,54 @@
       "epochs_completed": 10,
       "selected_epoch": 5,
       "val_loss": 0.3260046002155079,
-      "val_accuracy": 0.8704119850187266
+      "val_accuracy": 0.8704119850187266,
+      "image_size": 224,
+      "dropout": 0.2,
+      "label_smoothing": 0.0,
+      "freeze_batchnorm": false,
+      "init_checkpoint": null
+    },
+    {
+      "run": "models_image/runs/frozen",
+      "frozen": true,
+      "learning_rate": 0.001,
+      "epochs_completed": 12,
+      "selected_epoch": 9,
+      "val_loss": 1.0542673186779246,
+      "val_accuracy": 0.5850187265917604,
+      "image_size": 224,
+      "dropout": 0.2,
+      "label_smoothing": 0.0,
+      "freeze_batchnorm": false,
+      "init_checkpoint": null
+    },
+    {
+      "run": "models_image/runs/refine224",
+      "frozen": false,
+      "learning_rate": 3e-05,
+      "epochs_completed": 6,
+      "selected_epoch": 2,
+      "val_loss": 0.2919354937431073,
+      "val_accuracy": 0.903370786516854,
+      "image_size": 224,
+      "dropout": 0.2,
+      "label_smoothing": 0.0,
+      "freeze_batchnorm": true,
+      "init_checkpoint": "models_image/cnn_model.pt"
+    },
+    {
+      "run": "models_image/runs/refine320",
+      "frozen": false,
+      "learning_rate": 3e-05,
+      "epochs_completed": 10,
+      "selected_epoch": 9,
+      "val_loss": 0.24262945948915088,
+      "val_accuracy": 0.9430711610486892,
+      "image_size": 320,
+      "dropout": 0.4,
+      "label_smoothing": 0.1,
+      "freeze_batchnorm": false,
+      "init_checkpoint": "models_image/cnn_model.pt"
     }
   ]
 }

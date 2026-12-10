@@ -7,6 +7,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import torch
 from PIL import Image, ImageEnhance, ImageOps
 
 from .data import ROOT, load_image, read_manifest
@@ -16,10 +17,13 @@ from .inference import CNNPredictor
 def plot_history(output):
     results = output / 'results'
     history = pd.read_csv(results / 'history.csv')
+    checkpoint = torch.load(output / 'cnn_model.pt', map_location='cpu', weights_only=True)
+    smoothing = checkpoint['config'].get('label_smoothing', 0.0)
     fig, axes = plt.subplots(1, 2, figsize=(10, 4))
     for axis, metric in zip(axes, ['loss', 'accuracy']):
         for split in ['train', 'val']:
-            axis.plot(history.epoch, history[f'{split}_{metric}'], label=split)
+            label = f'train (smoothing={smoothing})' if metric == 'loss' and split == 'train' and smoothing else split
+            axis.plot(history.epoch, history[f'{split}_{metric}'], label=label)
         axis.set(xlabel='Epoch', ylabel=metric)
         axis.legend()
     fig.tight_layout()

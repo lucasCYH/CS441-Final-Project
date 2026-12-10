@@ -1,7 +1,7 @@
 {
-  "model_size_mb": 9.170699,
+  "model_size_mb": 9.170955,
   "device": "mps",
   "latency_definition": "single image, includes decoding/preprocessing/transfer/forward/softmax; warmup excluded",
-  "mean_inference_ms": 9.528645925893944,
-  "median_inference_ms": 9.398165973834693
+  "mean_inference_ms": 13.013388983903761,
+  "median_inference_ms": 13.88258405495435
 }

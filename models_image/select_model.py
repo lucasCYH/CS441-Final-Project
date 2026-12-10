@@ -26,7 +26,11 @@ def main():
         rows.append(dict(run=str(run), frozen=checkpoint['config']['frozen'],
                          learning_rate=checkpoint['config']['lr'], epochs_completed=len(history),
                          selected_epoch=checkpoint['epoch'], val_loss=checkpoint['val_loss'],
-                         val_accuracy=checkpoint['val_accuracy']))
+                         val_accuracy=checkpoint['val_accuracy'], image_size=checkpoint['image_size'],
+                         dropout=checkpoint['config'].get('dropout', 0.2),
+                         label_smoothing=checkpoint['config'].get('label_smoothing', 0.0),
+                         freeze_batchnorm=checkpoint['config'].get('freeze_batchnorm', False),
+                         init_checkpoint=checkpoint['config'].get('init_checkpoint')))
     summary = pd.DataFrame(rows).sort_values(['val_loss', 'run'])
     selected = Path(summary.iloc[0].run)
     if selected.resolve() == args.output.resolve():
