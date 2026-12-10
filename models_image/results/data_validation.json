@@ -1,0 +1,14 @@
+{
+  "images": 8300,
+  "split_counts": {
+    "test": 1660,
+    "train": 5305,
+    "val": 1335
+  },
+  "subject_counts": {
+    "test": 1021,
+    "train": 1939,
+    "val": 477
+  },
+  "metadata_note": "All rows are normal/plain; no real dim or cluttered subgroups are annotated."
+}

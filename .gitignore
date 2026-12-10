@@ -23,3 +23,6 @@ data_pipeline/assets/*.task
 *.zip
 Project Proposal Feedback.pdf
 
+models_image/.torch/
+models_image/runs/
+models_image/logs/

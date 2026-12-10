@@ -1,0 +1,111 @@
+"""Prediction handoff, learning curves, subgroup errors and scale stress tests"""
+import argparse
+import json
+from pathlib import Path
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from PIL import Image, ImageEnhance, ImageOps
+
+from .data import ROOT, load_image, read_manifest
+from .inference import CNNPredictor
+
+
+def plot_history(output):
+    results = output / 'results'
+    history = pd.read_csv(results / 'history.csv')
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+    for axis, metric in zip(axes, ['loss', 'accuracy']):
+        for split in ['train', 'val']:
+            axis.plot(history.epoch, history[f'{split}_{metric}'], label=split)
+        axis.set(xlabel='Epoch', ylabel=metric)
+        axis.legend()
+    fig.tight_layout()
+    fig.savefig(results / 'learning_curves.png')
+    plt.close(fig)
+
+
+def export_predictions(checkpoint, frame, root, output, device='auto'):
+    results = output / 'results'
+    results.mkdir(parents=True, exist_ok=True)
+    predictor = CNNPredictor(checkpoint, device)
+    selected = frame[frame.split.isin(['val', 'test'])]
+    predictor.predict_proba(Path(root) / selected.iloc[0].filepath)  # warmup excluded
+    rows = []
+    for row in selected.itertuples():
+        probabilities, latency = predictor.predict_timed(Path(root) / row.filepath)
+        rows.append(dict(image_id=row.image_id, split=row.split, true_label=row.label_id, hand_detected=1,
+                         **{f'prob_{i}': float(p) for i, p in enumerate(probabilities)}, inference_ms=latency))
+    predictions = pd.DataFrame(rows)
+    predictions.to_csv(output / 'preds_cnn.csv', index=False)
+    summary = {'model_size_mb': Path(checkpoint).stat().st_size / 1e6, 'device': str(predictor.device),
+               'latency_definition': 'single image, includes decoding/preprocessing/transfer/forward/softmax; warmup excluded',
+               'mean_inference_ms': float(predictions.inference_ms.mean()),
+               'median_inference_ms': float(predictions.inference_ms.median())}
+    (results / 'inference_summary.json').write_text(json.dumps(summary, indent=2))
+
+
+def analyze(frame, root, output):
+    results = output / 'results'
+    results.mkdir(parents=True, exist_ok=True)
+    predictions = pd.read_csv(output / 'preds_cnn.csv')
+    merged = predictions.merge(frame, on=['image_id', 'split'], validate='one_to_one')
+    merged['prediction'] = merged[[f'prob_{i}' for i in range(8)]].to_numpy().argmax(1)
+    merged['correct'] = merged.prediction == merged.true_label
+    groups = []
+    for split in ['val', 'test']:
+        subset = merged[merged.split == split]
+        for field in ['lighting', 'background']:
+            for value, group in subset.groupby(field):
+                groups.append(dict(split=split, condition=field, value=value, count=len(group), accuracy=float(group.correct.mean())))
+    pd.DataFrame(groups).to_csv(results / 'robustness_groups.csv', index=False)
+    errors = merged[~merged.correct].copy()
+    errors['confidence'] = errors[[f'prob_{i}' for i in range(8)]].max(axis=1)
+    errors.to_csv(results / 'error_cases.csv', index=False)
+    examples = errors.sort_values('confidence', ascending=False).head(12)
+    if len(examples):
+        fig, axes = plt.subplots(3, 4, figsize=(12, 9), squeeze=False)
+        for axis in axes.flat:
+            axis.axis('off')
+        for axis, row in zip(axes.flat, examples.itertuples()):
+            axis.imshow(load_image(Path(root) / row.filepath))
+            axis.set_title(f'{row.image_id}: {row.true_label} → {row.prediction}\n{row.lighting}/{row.background}, p={row.confidence:.2f}', fontsize=8)
+        fig.tight_layout()
+        fig.savefig(results / 'representative_errors.png')
+        plt.close(fig)
+    # Fixed held-out stress conditions, never used for checkpoint selection.
+    predictor = CNNPredictor(output / 'cnn_model.pt', device='cpu')
+    stress = []
+    for row in frame[frame.split == 'test'].itertuples():
+        image = load_image(Path(root) / row.filepath)
+        for condition in ['original', 'dim_0.5', 'scale_0.65']:
+            variant = image
+            if condition == 'dim_0.5':
+                variant = ImageEnhance.Brightness(image).enhance(0.5)
+            elif condition == 'scale_0.65':
+                variant = Image.new('RGB', image.size, (124, 116, 104))
+                small = image.resize((max(1, int(image.width * .65)), max(1, int(image.height * .65))))
+                variant.paste(small, ((image.width - small.width) // 2, (image.height - small.height) // 2))
+            prediction = int(predictor.predict_proba(variant).argmax())
+            stress.append(dict(image_id=row.image_id, condition=condition, true_label=row.label_id, prediction=prediction, correct=prediction == row.label_id))
+    stress = pd.DataFrame(stress)
+    stress.to_csv(results / 'stress_predictions.csv', index=False)
+    stress.groupby('condition').agg(count=('correct', 'size'), accuracy=('correct', 'mean')).to_csv(results / 'stress_summary.csv')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--manifest', type=Path, default=ROOT / 'data_pipeline/manifest.csv')
+    parser.add_argument('--root', type=Path, default=ROOT)
+    parser.add_argument('--output', type=Path, default=ROOT / 'models_image')
+    parser.add_argument('--device', default='auto')
+    args = parser.parse_args()
+    frame = read_manifest(args.manifest, args.root)
+    export_predictions(args.output / 'cnn_model.pt', frame, args.root, args.output, args.device)
+    analyze(frame, args.root, args.output)
+
+
+if __name__ == '__main__':
+    main()

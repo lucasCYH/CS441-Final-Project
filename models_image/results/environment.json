@@ -1,0 +1,11 @@
+{
+  "python": "3.11.9",
+  "platform": "macOS-15.3-arm64-arm-64bit",
+  "torch": "2.15.0",
+  "torchvision": "0.29.2",
+  "pillow": "13.0.0",
+  "pandas": "3.1.2",
+  "numpy": "2.4.6",
+  "training_device": "mps",
+  "batch_size": 32
+}
