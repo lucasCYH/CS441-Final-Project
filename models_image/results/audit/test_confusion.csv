@@ -1,0 +1,9 @@
+true_label,stop,forward,backward,left,right,speed_up,slow_down,no_or_other_gesture
+stop,195,0,0,0,0,1,0,4
+forward,0,191,2,0,0,0,0,7
+backward,2,8,188,0,0,1,0,1
+left,0,0,0,200,0,0,0,0
+right,0,0,0,0,200,0,0,0
+speed_up,0,1,1,0,0,192,2,4
+slow_down,1,0,2,0,0,1,193,3
+no_or_other_gesture,6,9,1,0,0,5,4,235

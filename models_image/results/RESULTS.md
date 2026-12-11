@@ -1,64 +1,60 @@
-# Role 3: Image-Based End-to-End Model
+# MobileNetV2 Results
 
-## Architecture and selection
+The user selected the full-frame 320px MobileNetV2 consistency-trained model for handoff. `cnn_model.pt`, `preds_cnn.csv` and every active evaluation file correspond to checkpoint SHA-256 `ef7d31f9d1d3f398c324799ad885c786f867522c4b43b725f26bc8d04ec88813`. This is the same MobileNetV2 architecture and state layout as the previous model, with no ResNet, crop/localizer, MLP fallback, or class-specific prediction override at inference.
 
-The final model is an eight-class ImageNet-pretrained MobileNetV2. We first trained the 224px baseline, then compared two refinements using validation data only. A 224px refinement with fixed BatchNorm statistics did not improve validation loss. The selected 320px refinement continued from the original baseline checkpoint with learning rate 0.00003, dropout 0.4, training label smoothing 0.1, AdamW weight decay 0.0001, batch size 32, and seed 42. BatchNorm statistics remained trainable in the 320px run. A plateau scheduler halves the learning rate after two epochs without validation-loss improvement.
+## Selected model and evaluation
 
-The selected refinement checkpoint is epoch 9: validation loss 0.2426, validation accuracy 94.31%. Validation uses ordinary cross-entropy without smoothing. Training loss uses label smoothing, so its absolute value is not directly comparable with validation loss.
-
-All five configurations and their original/refinement histories are retained in `tuning_summary.csv`, `selection.json`, and `experiment_histories/`. Test predictions were exported after locking the validation-based selection. These are comparisons of complete configurations; gains cannot be attributed to a single change.
-
-## Data and preprocessing
-
-The dataset contains 5,305 training, 1,335 validation, and 1,660 test images, with pairwise subject-disjoint splits. Images are EXIF-corrected, converted to RGB, padded to a square without aspect-ratio distortion, resized to 320×320, and normalized with ImageNet statistics. Training uses ±10° rotation, translation up to 4%, scale 0.9–1.05, brightness/contrast jitter, and mild random erasing. No horizontal flips or rotation normalization are used.
-
-## Baseline and final results
-
-| Metric | Original baseline | Improved model |
+| Metric | Previous model | Current model |
 | --- | ---: | ---: |
-| val_accuracy (percent) | 90.56 | 94.31 |
-| val_negative_recall (percent) | 79.89 | 87.50 |
-| test_accuracy (percent) | 92.35 | 96.39 |
-| test_negative_recall (percent) | 83.46 | 92.31 |
-| mean_inference_ms (ms) | 9.53 | 13.01 |
-| model_size_mb (MB) | 9.17 | 9.17 |
+| Validation accuracy (1,335 images) | 94.31% | 94.91% |
+| Test accuracy (1,660 images) | 96.27% | 96.02% |
+| Model size | 9.17 MB | 9.17 MB |
 
-Model size is checkpoint file size in decimal MB. Latency was measured on the same Mac GPU (`mps`) with image decoding, preprocessing, transfer, forward pass and softmax included; one warmup was excluded. Wall-clock timings can vary with system load. Higher resolution increases computation.
+The model was fixed and selected before exporting its test predictions; test results were not used to retune this candidate. Selection minimizes mean original/composite validation class cross-entropy (0.22702 versus 0.24951). Test accuracy decreases by four images; this tradeoff is retained rather than hidden. User selection after the demo is qualitative acceptance, not a measured live-camera accuracy estimate.
 
-`cnn_model.pt` and `preds_cnn.csv` are the Role 4 handoff. The CSV contains all 2,995 validation/test images, eight probabilities in label order 0–7, `hand_detected=1`, and per-image latency.
+Mean single-image inference over all 2,995 validation/test images: **13.80 ms** on Mac GPU, including decoding, padding/normalization, transfer, forward pass and softmax; warmup excluded. The matched 64-validation-image baseline/current benchmark was 12.82/13.04 ms. No training or camera ran during timing. CPU/MPS probabilities differed by less than 0.00000024 in the checked example.
 
-## Image-domain errors and robustness
+## Training
 
-Representative errors are shown in `representative_errors.png`; all mistakes and metadata are listed in `error_cases.csv`. The table above includes negative-class recall: how often class 7 is correctly rejected by classification, before any Role 4 confidence threshold.
+Existing 5,305 training images and split-local foreground/background assets only; no new camera photos were collected. Each original/composite pair has the same label. Both views receive classification supervision, plus 0.25 cosine alignment of pooled features. Training adds white-balance/gamma changes, 15% grayscale and 20% mild blur alongside small orientation-safe affine/color augmentation. No horizontal flips or rotation normalization are used.
 
-Visual inspection shows remaining hard-negative confusions: close two-finger poses (`img_06506`, `img_06538`) resemble the forward command, and four-finger poses (`img_08044`, `img_08061`) resemble an open-palm stop. A dim example (`img_06868`) and a small-hand full-body example (`img_07104`) also remain misclassified. These are qualitative observations, not evidence that lighting or background caused each error.
+AdamW: learning rate 0.00003, weight decay 0.0001, 16 pairs/32 views per batch, dropout 0.3, label smoothing 0.03, fixed BatchNorm statistics. Maximum 10 epochs, patience 4, learning-rate reduction on plateau; stopped at 9 and selected epoch 5. Training accuracy counts both views, not independent samples. Consistency loss is excluded from validation selection.
 
-All manifest rows are tagged `normal/plain`, so quantitative real dim-light and cluttered-background subgroup comparisons are unavailable. Fixed artificial test perturbations provide a limited sensitivity check:
+## Per-class recall
 
-| Condition | Images | Accuracy |
+| Class | Validation | Test |
 | --- | ---: | ---: |
-| dim_0.5 | 1660 | 95.66% |
-| original | 1660 | 96.39% |
-| scale_0.65 | 1660 | 92.41% |
+| stop | 91.67% | 97.50% |
+| forward | 90.13% | 95.50% |
+| backward | 95.83% | 94.00% |
+| left | 100.00% | 100.00% |
+| right | 100.00% | 100.00% |
+| speed_up | 96.45% | 96.00% |
+| slow_down | 97.53% | 96.50% |
+| no_or_other_gesture | 88.59% | 90.38% |
 
-Half-brightness and whole-image shrinking do not establish real-world lighting, clutter, occlusion, or camera-distance robustness. The scale test shrinks the entire image to 65% onto neutral padding.
+Full precision/recall/F1 and confusion matrices are in `audit/` (six files). Current representative failures and metadata groups are in `representative_errors.png`, `error_cases.csv` and `robustness_groups.csv`.
 
-Most frequent test confusions:
+## Validation robustness and limitations
 
-- no_or_other_gesture → stop: 11 images.
-- forward → no_or_other_gesture: 9 images.
-- speed_up → no_or_other_gesture: 7 images.
-- forward → backward: 5 images.
-- backward → forward: 5 images.
+| Existing-validation condition | Previous | Current |
+| --- | ---: | ---: |
+| original | 94.31% | 94.91% |
+| composite | 92.28% | 91.31% |
+| warm | 92.73% | 93.86% |
+| dim | 94.16% | 94.53% |
+| blur | 92.28% | 93.33% |
 
-These are unthresholded eight-class classification results. Confidence thresholding, cross-model metrics and robot control belong to Role 4.
+These are deterministic synthetic changes to the same validation images, not independent subjects or a webcam benchmark. Changed-background accuracy regresses by 0.97 percentage points. Original validation FORWARD and BACKWARD recalls also decrease; STOP, SPEED_UP and NO/OTHER improve. LEFT/RIGHT remain 100% within this dataset, which has not guaranteed stable webcam recognition in prior experiments.
 
-A separate check of the supplied `docs/examples/0_stop.jpg` thumbnail is a known regression: the baseline predicts stop, while the improved model predicts class 7 (no_or_other_gesture). This image was not used to select the refinement. Aggregate improvement does not guarantee better predictions on every individual input.
+All manifest lighting/background tags are normal/plain; actual dim/cluttered subgroup estimates are unavailable. Anoshal left/right subject IDs are artificial image-index buckets, not verified person identities. Disjoint manifest IDs therefore do not establish real cross-person independence.
 
-## Reproducibility
+## Integration and demo behavior
 
-Manifest SHA-256: `207cbcb7cefa70b418e32cb35d9589fa39d66f733de4aa7fe300da0cec373170`.
+Use `CNNPredictor.predict_bgr(frame_bgr)` on the original unmirrored OpenCV frame. The wrapper converts BGR to RGB, preserves aspect ratio while padding to 320px, applies ImageNet normalization, sets evaluation mode, and returns eight softmax probabilities in `config/labels.json` order. The current model does not use passed landmark coordinates to classify or crop.
 
-Initial checkpoint SHA-256: `4b14d204f1cecf621cde72bf46adb5b6f90a23416cd7d833c89ea842e6043390`.
+The displayed Gesture is exactly the CNN argmax. The demo separately blocks commands when no hand is detected, confidence is below 0.37, or class 7 wins. Non-STOP commands require three consecutive matching accepted frames; STOP executes immediately after passing the gate. These rules do not rewrite probabilities or labels. Preview mirroring, score printing and the I-key input preview do not affect predictions. Start explicitly with `--model cnn`; the teammate demo otherwise defaults to MLP.
 
-The checkpoint stores the selected epoch, image size, labels and full training configuration. Original baseline weights, predictions, report and figures remain in the ignored local `runs/final_backup/`; all experiment checkpoints and logs are retained. Package versions are recorded in `environment.json`. Seeds do not guarantee identical results on different accelerators.
+## Preservation
+
+The complete previous handoff, including model, CSV and old reports, is retained locally at `runs/mobilenet_consistency/previous_handoff/`. Earlier experimental models, caches and logs remain local and ignored by Git. Old test-perturbation artifacts are archived rather than mixed with current-model results. Exact source hashes, settings and artifact hashes are in `training_protocol.json`; the initial checkpoint and code snapshots are retained locally in the run folder.

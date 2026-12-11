@@ -1,12 +1,64 @@
-"""MobileNetV2 model and portable checkpoint helpers."""
+"""Image classifiers and portable checkpoint helpers."""
 import torch
 from torch import nn
-from torchvision.models import mobilenet_v2, MobileNet_V2_Weights
+from torchvision.models import mobilenet_v2, MobileNet_V2_Weights, resnet18, ResNet18_Weights
 
 
-def build_model(pretrained=False, frozen=False):
-    model = mobilenet_v2(weights=MobileNet_V2_Weights.DEFAULT if pretrained else None)
-    model.classifier[1] = nn.Linear(model.last_channel, 8)
+class ResNetClassifier(nn.Module):
+    """Expose the same backbone/head interface as MobileNet for training."""
+    def __init__(self, pretrained=False):
+        super().__init__()
+        backbone = resnet18(weights=ResNet18_Weights.DEFAULT if pretrained else None)
+        self.features = nn.Sequential(*list(backbone.children())[:-2])
+        self.last_channel = backbone.fc.in_features
+        self.classifier = nn.Sequential(nn.Dropout(0.2), nn.Linear(self.last_channel, 8))
+
+    def forward(self, images):
+        pooled = torch.nn.functional.adaptive_avg_pool2d(self.features(images), (1, 1)).flatten(1)
+        return self.classifier(pooled)
+
+
+def spatial_grid_pool(features, bins=4):
+    """Adaptive average pooling, including non-divisible sizes on MPS."""
+    height, width = features.shape[-2:]
+    regions = []
+    for row in range(bins):
+        top, bottom = row * height // bins, ((row + 1) * height + bins - 1) // bins
+        for column in range(bins):
+            left, right = column * width // bins, ((column + 1) * width + bins - 1) // bins
+            regions.append(features[..., top:bottom, left:right].mean(dim=(-2, -1)))
+    return torch.stack(regions, dim=-1).flatten(1)
+
+
+class SpatialResNetClassifier(nn.Module):
+    """Keep a 4x4 layout instead of collapsing the hand to one pooled vector."""
+    def __init__(self, pretrained=False):
+        super().__init__()
+        backbone = resnet18(weights=ResNet18_Weights.DEFAULT if pretrained else None)
+        # Retain stride-16 features; convolution weights remain compatible.
+        backbone.layer4[0].conv1.stride = (1, 1)
+        backbone.layer4[0].downsample[0].stride = (1, 1)
+        self.features = nn.Sequential(*list(backbone.children())[:-2])
+        self.last_channel = backbone.fc.in_features * 16
+        self.classifier = nn.Sequential(
+            nn.Dropout(0.4), nn.Linear(self.last_channel, 256), nn.ReLU(),
+            nn.Dropout(0.4), nn.Linear(256, 8))
+
+    def forward(self, images):
+        pooled = spatial_grid_pool(self.features(images))
+        return self.classifier(pooled)
+
+
+def build_model(pretrained=False, frozen=False, architecture='mobilenet_v2'):
+    if architecture == 'mobilenet_v2':
+        model = mobilenet_v2(weights=MobileNet_V2_Weights.DEFAULT if pretrained else None)
+        model.classifier[1] = nn.Linear(model.last_channel, 8)
+    elif architecture == 'resnet18':
+        model = ResNetClassifier(pretrained)
+    elif architecture == 'resnet18_spatial':
+        model = SpatialResNetClassifier(pretrained)
+    else:
+        raise ValueError(f'Unknown architecture: {architecture}')
     for parameter in model.features.parameters():
         parameter.requires_grad = not frozen
     return model

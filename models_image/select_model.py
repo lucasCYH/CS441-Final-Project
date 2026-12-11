@@ -16,9 +16,14 @@ def main():
     args = parser.parse_args()
     rows = []
     manifest_hash = None
+    selection_criterion = None
     for run in args.runs:
         checkpoint = torch.load(run / 'cnn_model.pt', map_location='cpu', weights_only=True)
         current_hash = checkpoint['manifest_sha256']
+        current_criterion = checkpoint.get('selection_criterion', 'original_cross_entropy')
+        if selection_criterion is not None and selection_criterion != current_criterion:
+            raise ValueError('Cannot compare checkpoints selected with different validation protocols')
+        selection_criterion = current_criterion
         if manifest_hash is not None and manifest_hash != current_hash:
             raise ValueError('Cannot compare experiments trained on different manifests')
         manifest_hash = current_hash
@@ -27,6 +32,7 @@ def main():
                          learning_rate=checkpoint['config']['lr'], epochs_completed=len(history),
                          selected_epoch=checkpoint['epoch'], val_loss=checkpoint['val_loss'],
                          val_accuracy=checkpoint['val_accuracy'], image_size=checkpoint['image_size'],
+                         architecture=checkpoint.get('architecture', 'mobilenet_v2'),
                          dropout=checkpoint['config'].get('dropout', 0.2),
                          label_smoothing=checkpoint['config'].get('label_smoothing', 0.0),
                          freeze_batchnorm=checkpoint['config'].get('freeze_batchnorm', False),
@@ -46,9 +52,11 @@ def main():
     shutil.copy2(selected / 'cnn_model.pt', args.output / 'cnn_model.pt')
     for name in ['history.csv', 'learning_curves.png']:
         shutil.copy2(selected / 'results' / name, results / name)
+    if (selected / 'results/class_recall_curves.png').exists():
+        shutil.copy2(selected / 'results/class_recall_curves.png', results / 'class_recall_curves.png')
     rationale = 'Selected the lowest validation cross-entropy across the completed experiments; each run also selected its epoch by validation loss. No test predictions were used.'
     selection = dict(selected_run=str(selected), rationale=rationale,
-                     manifest_sha256=manifest_hash, candidates=rows)
+                     manifest_sha256=manifest_hash, validation_protocol=selection_criterion, candidates=rows)
     (results / 'selection.json').write_text(json.dumps(selection, indent=2))
     print(summary.to_string(index=False))
     print(f'Selected: {selected}')
