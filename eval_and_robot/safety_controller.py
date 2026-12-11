@@ -12,7 +12,8 @@ prob_cols = [f"prob_{i}" for i in range(8)]
 
 models = {
     "KNN": root / "models_landmark/validation_predictions/preds_knn.csv",
-    "MLP": root / "models_landmark/validation_predictions/preds_mlp.csv"
+    "MLP": root / "models_landmark/validation_predictions/preds_mlp.csv",
+    "CNN": root / "models_image/preds_cnn.csv"
 }
 
 

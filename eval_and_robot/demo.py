@@ -6,20 +6,27 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pygame
+from PIL import Image
 
 root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root))
 
 from data_pipeline.extract_landmarks import HandLandmarkExtractor
 from models_landmark.inference import LandmarkPredictor
+from models_image.inference import CNNPredictor
 
 from safety_controller import safety_check
 from robot_controller import RobotController
 from robot_simulator import RobotSimulator
 
 
-THRESHOLD = 0.37
+THRESHOLDS = {
+    "MLP": 0.37,
+    "CNN": 0.74
+}
+
 CONFIRM_FRAMES = 3
+CAMERA_ID = 0
 
 
 def main():
@@ -31,16 +38,18 @@ def main():
         for i, item in labels.items()
     }
 
-    model = LandmarkPredictor.load(
+    mlp = LandmarkPredictor.load(
         root / "models_landmark",
         model="mlp"
     )
+
+    cnn = CNNPredictor()
 
     extractor = HandLandmarkExtractor(
         static_image_mode=False
     )
 
-    camera = cv2.VideoCapture(0)
+    camera = cv2.VideoCapture(CAMERA_ID)
 
     if not camera.isOpened():
         camera.release()
@@ -58,9 +67,10 @@ def main():
     robot = RobotController()
     simulator = RobotSimulator(800, 600)
 
-    font = pygame.font.SysFont("Arial", 21)
+    font = pygame.font.SysFont("Arial", 20)
     clock = pygame.time.Clock()
 
+    model_name = "CNN"
     last_prediction = None
     frame_count = 0
     running = True
@@ -70,12 +80,25 @@ def main():
             dt = min(clock.tick(30) / 1000, 0.1)
 
             for event in pygame.event.get():
+
                 if event.type == pygame.QUIT:
                     running = False
 
                 if event.type == pygame.KEYDOWN:
+
                     if event.key == pygame.K_ESCAPE:
                         running = False
+
+                    elif event.key in [pygame.K_1, pygame.K_2]:
+
+                        if event.key == pygame.K_1:
+                            model_name = "MLP"
+                        else:
+                            model_name = "CNN"
+
+                        last_prediction = None
+                        frame_count = 0
+                        robot.update(None)
 
             if not running:
                 break
@@ -86,18 +109,34 @@ def main():
                 robot.update(None)
                 break
 
-            raw_vec, norm_vec, hand = extractor.extract(frame)
+            threshold = THRESHOLDS[model_name]
 
-            probs = model.predict_proba(
-                norm_vec,
-                hand_detected=hand
-            )
+            if model_name == "MLP":
+
+                raw_vec, norm_vec, hand = extractor.extract(frame)
+
+                probs = mlp.predict_proba(
+                    norm_vec,
+                    hand_detected=hand
+                )
+
+                hand_status = str(hand)
+
+            else:
+
+                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                image = Image.fromarray(rgb)
+
+                probs = cnn.predict_proba(image)
+
+                hand = True
+                hand_status = "N/A (Image-based)"
 
             prediction = int(np.argmax(probs))
             confidence = float(np.max(probs))
 
             candidate = safety_check(
-                probs, hand, THRESHOLD
+                probs, hand, threshold
             )
 
             if candidate is None:
@@ -111,6 +150,7 @@ def main():
                 command = 0
 
             else:
+
                 if candidate == last_prediction:
                     frame_count += 1
                 else:
@@ -137,7 +177,7 @@ def main():
 
             robot_screen.blit(
                 font.render(
-                    "Live gesture control | ESC to exit",
+                    "1: MLP | 2: CNN | ESC: Exit",
                     True, (80, 80, 80)
                 ),
                 (20, 45)
@@ -174,15 +214,16 @@ def main():
                 color = (240, 100, 100)
 
             lines = [
-                f"Model: MLP",
+                f"Model: {model_name}",
                 f"Gesture: {names[prediction]}",
                 f"Confidence: {confidence:.2%}",
-                f"Threshold: {THRESHOLD:.2%}",
-                f"Hand detected: {hand}",
+                f"Threshold: {threshold:.2%}",
+                f"Hand detected: {hand_status}",
                 f"Safety: {status}"
             ]
 
             for i, line in enumerate(lines):
+
                 text_color = (
                     color if i == 5 else (255, 255, 255)
                 )
