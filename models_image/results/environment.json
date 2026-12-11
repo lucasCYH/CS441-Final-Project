@@ -7,5 +7,11 @@
   "pandas": "3.1.2",
   "numpy": "2.4.6",
   "training_device": "mps",
-  "batch_size": 32
+  "batch_size": 16,
+  "opencv": "5.1.0",
+  "image_size": 320,
+  "runtime_input": "full-frame native/unmirrored RGB; OpenCV BGR accepted through predict_bgr",
+  "architecture": "mobilenet_v2",
+  "training_views_per_image": 2,
+  "effective_views_per_batch": 32
 }

@@ -23,12 +23,34 @@ def plot_history(output):
     for axis, metric in zip(axes, ['loss', 'accuracy']):
         for split in ['train', 'val']:
             label = f'train (smoothing={smoothing})' if metric == 'loss' and split == 'train' and smoothing else split
+            if metric == 'loss' and split == 'train' and 'train_finger_loss' in history:
+                label = 'train total (CE + finger loss)'
+            if metric == 'loss' and split == 'train' and 'train_consistency_loss' in history:
+                label = 'train total (CE + feature consistency)'
+            if split == 'val' and 'val_loss_composite' in history:
+                label = 'val joint' if metric == 'loss' else 'val original'
             axis.plot(history.epoch, history[f'{split}_{metric}'], label=label)
+        if metric == 'loss' and 'train_classification_loss' in history:
+            axis.plot(history.epoch, history.train_classification_loss, label=f'train CE (smoothing={smoothing})')
+        if 'val_loss_composite' in history:
+            if metric == 'loss':
+                axis.plot(history.epoch, history.val_loss_original, label='val original')
+            axis.plot(history.epoch, history[f'val_{metric}_composite'], label='val changed background/scale')
         axis.set(xlabel='Epoch', ylabel=metric)
         axis.legend()
     fig.tight_layout()
     fig.savefig(results / 'learning_curves.png')
     plt.close(fig)
+    if 'val_composite_recall_0' in history:
+        fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+        for axis, prefix, title in zip(axes, ['val_recall_', 'val_composite_recall_'], ['Original validation', 'Changed background / scale']):
+            for label in range(8):
+                axis.plot(history.epoch, history[f'{prefix}{label}'], label=checkpoint['labels'][str(label)]['name'])
+            axis.set(xlabel='Epoch', ylabel='Recall', ylim=(0, 1.02), title=title)
+            axis.legend(fontsize=7)
+        fig.tight_layout()
+        fig.savefig(results / 'class_recall_curves.png')
+        plt.close(fig)
 
 
 def export_predictions(checkpoint, frame, root, output, device='auto'):
@@ -51,7 +73,7 @@ def export_predictions(checkpoint, frame, root, output, device='auto'):
     (results / 'inference_summary.json').write_text(json.dumps(summary, indent=2))
 
 
-def analyze(frame, root, output):
+def analyze(frame, root, output, include_stress=True):
     results = output / 'results'
     results.mkdir(parents=True, exist_ok=True)
     predictions = pd.read_csv(output / 'preds_cnn.csv')
@@ -79,6 +101,8 @@ def analyze(frame, root, output):
         fig.tight_layout()
         fig.savefig(results / 'representative_errors.png')
         plt.close(fig)
+    if not include_stress:
+        return
     # Fixed held-out stress conditions, never used for checkpoint selection.
     predictor = CNNPredictor(output / 'cnn_model.pt', device='cpu')
     stress = []
@@ -105,10 +129,11 @@ def main():
     parser.add_argument('--root', type=Path, default=ROOT)
     parser.add_argument('--output', type=Path, default=ROOT / 'models_image')
     parser.add_argument('--device', default='auto')
+    parser.add_argument('--skip-stress', action='store_true', help='Export the chosen model and errors without extra held-out image perturbations')
     args = parser.parse_args()
     frame = read_manifest(args.manifest, args.root)
     export_predictions(args.output / 'cnn_model.pt', frame, args.root, args.output, args.device)
-    analyze(frame, args.root, args.output)
+    analyze(frame, args.root, args.output, include_stress=not args.skip_stress)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,78 @@
+{
+  "architecture": "mobilenet_v2",
+  "input_size": 320,
+  "inference": "Unchanged full-frame RGB interface; no MediaPipe/ROI/ResNet",
+  "method": "Original/composite paired views, supervised CE on both views plus 0.25 cosine feature alignment; stronger train-only illumination/appearance changes",
+  "data": "Existing train/val images only; split-local background assets; no camera images collected",
+  "epochs": 10,
+  "patience": 4,
+  "batch_size_pairs": 16,
+  "effective_batch_size_views": 32,
+  "learning_rate": 3e-05,
+  "dropout": 0.3,
+  "label_smoothing": 0.03,
+  "freeze_batchnorm": true,
+  "lr_reduction": "factor 0.5 after two non-improving epochs",
+  "selection": "Mean original/composite validation class cross-entropy; appearance stress tests are not the selection metric",
+  "train_accuracy_definition": "Across both views; views are not independent samples",
+  "initial_checkpoint_sha256": "89c664bc4dd4ece52072f51abceb168c18008a7009da33b94abef69fa5b4733a",
+  "source_sha256": {
+    "augmentation.py": "b1c0eb3dc7b2a5656dd407fe4e1b78966d9502ae902c506fae58a0d2b7101b8e",
+    "model.py": "602bc8bc0b73fabf772fd974878be6807e190ca86b64bdc71e1ebe0574ae2be3",
+    "train.py": "b8702764680a5703733adabb9a590ea07b37db98220c68a96137c876460a6c97",
+    "inference.py": "88e98be81e2ed03a3eb9a1950fb13d1833b0f4727c915c4c9d4a3c51e12867f8",
+    "report.py": "c87d11c6f2c606433e06379178eb6a8d8f45b7822aceb2a0b1b281f558bf42dd",
+    "data.py": "aad6739f4549fa319b3bbb063542b4ce8bc71dd75ad13e6ab9f819977361daa6"
+  },
+  "test_evaluated": true,
+  "live_result": "User selected this version after demo; no quantified live-camera accuracy",
+  "selected_epoch": 5,
+  "epochs_completed": 9,
+  "model_size_mb": 9.172235,
+  "checkpoint_sha256": "ef7d31f9d1d3f398c324799ad885c786f867522c4b43b725f26bc8d04ec88813",
+  "compatibility": "Same state keys/shapes and full-frame 320px RGB interface; frozen BN statistics verified",
+  "cpu_mps_max_probability_difference": 2.384185791015625e-07,
+  "input_preview": "Exact prepared RGB image before normalization, optional demo capture; probability equivalence checked",
+  "matched_validation_latency_benchmark": [
+    {
+      "model": "baseline",
+      "count": 64,
+      "mean_inference_ms": 12.823568347812397,
+      "median_inference_ms": 13.066437968518585
+    },
+    {
+      "model": "candidate",
+      "count": 64,
+      "mean_inference_ms": 13.039035215115291,
+      "median_inference_ms": 13.130354462191463
+    }
+  ],
+  "latency_definition": "64 validation images, one at a time, decode/preprocess/transfer/forward/softmax; warmup excluded; no concurrent camera/training",
+  "handoff_requested": true,
+  "status": "Selected by user and promoted to formal handoff",
+  "test_accuracy": 0.9602409638554217,
+  "validation_accuracy": 0.949063670411985,
+  "selection_before_candidate_test_export": true,
+  "artifacts_sha256": {
+    "cnn_model.pt": "ef7d31f9d1d3f398c324799ad885c786f867522c4b43b725f26bc8d04ec88813",
+    "preds_cnn.csv": "aaadc561d8fccb07813a8f3db9ff46b2a3c7b5714c0626dce2f6cb77a897649e",
+    "manifest.csv": "207cbcb7cefa70b418e32cb35d9589fa39d66f733de4aa7fe300da0cec373170",
+    "labels.json": "683459eb0252eebceb86e4d3e59179411592d968609af152f9a350bea489d1bb"
+  },
+  "handoff_source_sha256": {
+    "models_image/model.py": "602bc8bc0b73fabf772fd974878be6807e190ca86b64bdc71e1ebe0574ae2be3",
+    "models_image/inference.py": "e234d82ccc776ee3640954d7e3218a1123827f62a809992072c82a4bec8b2366",
+    "models_image/data.py": "aad6739f4549fa319b3bbb063542b4ce8bc71dd75ad13e6ab9f819977361daa6",
+    "config/labels.json": "683459eb0252eebceb86e4d3e59179411592d968609af152f9a350bea489d1bb"
+  },
+  "demo": {
+    "gesture": "argmax of unmodified CNN softmax probabilities",
+    "threshold": 0.37,
+    "confirmation_frames": 3,
+    "stop": "Immediate after passing safety gate",
+    "hand_detection": "Command gating only; no landmark features or crop for current CNN",
+    "mirroring": "Display only; model input unmirrored",
+    "prediction_overrides": false
+  },
+  "previous_handoff_backup": "models_image/runs/mobilenet_consistency/previous_handoff"
+}
