@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from PIL import Image, ImageOps
 
-from .data import image_transform, load_image, crop_hand
+from .data import image_transform, load_image, crop_hand, suppress_background
 from .model import build_model, choose_device, synchronize
 
 
@@ -21,6 +21,9 @@ class CNNPredictor:
         self.transform = image_transform(self.size)
         self.labels = saved['labels']
         self.hand_crop = saved.get('config', {}).get('hand_crop', False)
+        self.dual_views = bool(getattr(self.model, 'expects_dual', False))
+        self.background_suppression = saved.get('config',{}).get('background_suppression',False)
+        self.hand_mask_style = saved.get('config',{}).get('hand_mask_style','hull')
         self.extractor = None
         self.capture_input = False
         self.input_preview = None
@@ -30,7 +33,8 @@ class CNNPredictor:
         synchronize(self.device)
         start = perf_counter()
         image = load_image(image)
-        if self.hand_crop:
+        full_image = image
+        if self.hand_crop or self.dual_views:
             if raw_landmarks is None:
                 if self.extractor is None:
                     from data_pipeline.extract_landmarks import HandLandmarkExtractor
@@ -38,11 +42,23 @@ class CNNPredictor:
                 raw_landmarks, _, hand_detected = self.extractor.extract(image)
             elif hand_detected is None:
                 raise ValueError('Provide hand_detected with raw_landmarks')
+            if self.background_suppression:
+                image = suppress_background(image,raw_landmarks,hand_detected,self.hand_mask_style)
+                full_image = image
             image = crop_hand(image, raw_landmarks, hand_detected)
         image = ImageOps.pad(image, (self.size, self.size), color=(124, 116, 104))
+        if self.dual_views:
+            full_image = ImageOps.pad(full_image,(self.size,self.size),color=(124,116,104))
+            tensor = torch.stack([self.transform(full_image),self.transform(image)]).unsqueeze(0).to(self.device)
+        else:
+            tensor = self.transform(image).unsqueeze(0).to(self.device)
         if self.capture_input:
-            self.input_preview = image.copy()
-        tensor = self.transform(image).unsqueeze(0).to(self.device)
+            if self.dual_views:
+                self.input_preview = Image.new('RGB',(2*self.size,self.size))
+                self.input_preview.paste(full_image,(0,0))
+                self.input_preview.paste(image,(self.size,0))
+            else:
+                self.input_preview = image.copy()
         with torch.inference_mode():
             probabilities = self.model(tensor).softmax(dim=1)[0].cpu().numpy()
         synchronize(self.device)

@@ -1,7 +1,7 @@
 {
-  "model_size_mb": 9.172235,
+  "model_size_mb": 9.212747,
   "device": "mps",
-  "latency_definition": "single image, includes decoding/preprocessing/transfer/forward/softmax; warmup excluded",
-  "mean_inference_ms": 13.800373275450218,
-  "median_inference_ms": 13.855166966095567
+  "latency_definition": "single image, includes decoding/preprocessing/transfer/forward/softmax; warmup excluded; includes fresh hand localization and both CNN views",
+  "mean_inference_ms": 34.06556825159749,
+  "median_inference_ms": 33.40329206548631
 }

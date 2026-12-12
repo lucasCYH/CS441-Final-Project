@@ -1,78 +1,66 @@
 {
-  "architecture": "mobilenet_v2",
-  "input_size": 320,
-  "inference": "Unchanged full-frame RGB interface; no MediaPipe/ROI/ResNet",
-  "method": "Original/composite paired views, supervised CE on both views plus 0.25 cosine feature alignment; stronger train-only illumination/appearance changes",
-  "data": "Existing train/val images only; split-local background assets; no camera images collected",
-  "epochs": 10,
-  "patience": 4,
-  "batch_size_pairs": 16,
-  "effective_batch_size_views": 32,
-  "learning_rate": 3e-05,
-  "dropout": 0.3,
-  "label_smoothing": 0.03,
-  "freeze_batchnorm": true,
-  "lr_reduction": "factor 0.5 after two non-improving epochs",
-  "selection": "Mean original/composite validation class cross-entropy; appearance stress tests are not the selection metric",
-  "train_accuracy_definition": "Across both views; views are not independent samples",
-  "initial_checkpoint_sha256": "89c664bc4dd4ece52072f51abceb168c18008a7009da33b94abef69fa5b4733a",
-  "source_sha256": {
-    "augmentation.py": "b1c0eb3dc7b2a5656dd407fe4e1b78966d9502ae902c506fae58a0d2b7101b8e",
-    "model.py": "602bc8bc0b73fabf772fd974878be6807e190ca86b64bdc71e1ebe0574ae2be3",
-    "train.py": "b8702764680a5703733adabb9a590ea07b37db98220c68a96137c876460a6c97",
-    "inference.py": "88e98be81e2ed03a3eb9a1950fb13d1833b0f4727c915c4c9d4a3c51e12867f8",
-    "report.py": "c87d11c6f2c606433e06379178eb6a8d8f45b7822aceb2a0b1b281f558bf42dd",
-    "data.py": "aad6739f4549fa319b3bbb063542b4ce8bc71dd75ad13e6ab9f819977361daa6"
-  },
+  "architecture": "Shared MobileNetV2 global/hand views; concatenate 1280+1280 features into learned 8-way linear classifier",
+  "initialization": "Global half copies baseline classifier; local half starts at zero, checked baseline-equivalent before optimization",
+  "data": "Existing manifest train/val and existing raw landmarks only; no new real-world test photos read",
+  "inference_dependency": "Role 1 hand detector locates crop only; CNN classifies. No-hand uses full image for both views. Runtime wrapper may reuse caller landmarks.",
+  "selection": "Original validation classification cross-entropy; same validation IDs as baseline",
   "test_evaluated": true,
-  "live_result": "User selected this version after demo; no quantified live-camera accuracy",
-  "selected_epoch": 5,
-  "epochs_completed": 9,
-  "model_size_mb": 9.172235,
-  "checkpoint_sha256": "ef7d31f9d1d3f398c324799ad885c786f867522c4b43b725f26bc8d04ec88813",
-  "compatibility": "Same state keys/shapes and full-frame 320px RGB interface; frozen BN statistics verified",
-  "cpu_mps_max_probability_difference": 2.384185791015625e-07,
-  "input_preview": "Exact prepared RGB image before normalization, optional demo capture; probability equivalence checked",
-  "matched_validation_latency_benchmark": [
-    {
-      "model": "baseline",
-      "count": 64,
-      "mean_inference_ms": 12.823568347812397,
-      "median_inference_ms": 13.066437968518585
+  "baseline_sha256": "ef7d31f9d1d3f398c324799ad885c786f867522c4b43b725f26bc8d04ec88813",
+  "code_sha256": {
+    "model.py": "67d76406256ba99c63bc1b5400d2c0415956c2ed574eda79e34eed9b58be8069",
+    "train.py": "7943011c05444b644b33ab33097c20d1dedc63240354943b8de7338113805939",
+    "inference.py": "db5e78b68ce57e899d6138e4a84bd300981d7556c9f28bbd01477e957b62a574",
+    "report.py": "8afb82544974d01defe6f20f2de897f406065257f24fd94baba9623729c51762",
+    "data.py": "942e7d97c505eae268b75dce7edb64cfe3d9b277b7238f3d17efa252d66e3c7f"
+  },
+  "live_result": "User reports improvement and chose this model; no quantified webcam accuracy",
+  "selected_epoch": 4,
+  "cached_landmark_accuracy": 0.9550561797752809,
+  "fresh_detector_accuracy": 0.9550561797752809,
+  "baseline_accuracy": 0.949063670411985,
+  "mean_inference_ms": 33.97652993767002,
+  "latency_includes": "Fresh MediaPipe localization + two RGB views + CNN + decoding/preprocessing",
+  "model_size_mb": 9.212747,
+  "checkpoint_sha256": "c519495dce09315b1fbfdc356e4cb81d1bb27f0bcfcf5b42ad83cf93fb253f89",
+  "preprocessing_parity": "Training validation tensor and wrapper with matching landmarks agree",
+  "epochs_completed": 6,
+  "selected_validation_loss": 0.1553638199644254,
+  "status": "User-selected formal handoff",
+  "branch_checks": {
+    "count": 1335,
+    "accuracies": {
+      "fused": 0.9550561797752809,
+      "local_features_zeroed": 0.947565543071161,
+      "local_view_replaced_by_full": 0.9520599250936329
     },
-    {
-      "model": "candidate",
-      "count": 64,
-      "mean_inference_ms": 13.039035215115291,
-      "median_inference_ms": 13.130354462191463
-    }
-  ],
-  "latency_definition": "64 validation images, one at a time, decode/preprocess/transfer/forward/softmax; warmup excluded; no concurrent camera/training",
-  "handoff_requested": true,
-  "status": "Selected by user and promoted to formal handoff",
-  "test_accuracy": 0.9602409638554217,
-  "validation_accuracy": 0.949063670411985,
-  "selection_before_candidate_test_export": true,
+    "interpretation": "Branch-occlusion checks within the same trained model, not independently retrained architecture controls; validation only"
+  },
+  "selection_before_test_export": true,
+  "validation_accuracy": 0.9550561797752809,
+  "test_accuracy": 0.9686746987951808,
   "artifacts_sha256": {
-    "cnn_model.pt": "ef7d31f9d1d3f398c324799ad885c786f867522c4b43b725f26bc8d04ec88813",
-    "preds_cnn.csv": "aaadc561d8fccb07813a8f3db9ff46b2a3c7b5714c0626dce2f6cb77a897649e",
+    "cnn_model.pt": "c519495dce09315b1fbfdc356e4cb81d1bb27f0bcfcf5b42ad83cf93fb253f89",
+    "preds_cnn.csv": "30b35396f7aa8c78a93640eb66693ffd01e4b774a8f9f34c6f645057cf9e599d",
     "manifest.csv": "207cbcb7cefa70b418e32cb35d9589fa39d66f733de4aa7fe300da0cec373170",
     "labels.json": "683459eb0252eebceb86e4d3e59179411592d968609af152f9a350bea489d1bb"
   },
-  "handoff_source_sha256": {
-    "models_image/model.py": "602bc8bc0b73fabf772fd974878be6807e190ca86b64bdc71e1ebe0574ae2be3",
-    "models_image/inference.py": "e234d82ccc776ee3640954d7e3218a1123827f62a809992072c82a4bec8b2366",
-    "models_image/data.py": "aad6739f4549fa319b3bbb063542b4ce8bc71dd75ad13e6ab9f819977361daa6",
-    "config/labels.json": "683459eb0252eebceb86e4d3e59179411592d968609af152f9a350bea489d1bb"
+  "runtime_source_sha256": {
+    "models_image/model.py": "67d76406256ba99c63bc1b5400d2c0415956c2ed574eda79e34eed9b58be8069",
+    "models_image/data.py": "942e7d97c505eae268b75dce7edb64cfe3d9b277b7238f3d17efa252d66e3c7f",
+    "models_image/inference.py": "db5e78b68ce57e899d6138e4a84bd300981d7556c9f28bbd01477e957b62a574",
+    "data_pipeline/extract_landmarks.py": "9bc524982556bf02d91ce72ebca58c80656d9650dab7b2dc226ff7a6f0036602"
   },
-  "demo": {
-    "gesture": "argmax of unmodified CNN softmax probabilities",
-    "threshold": 0.37,
-    "confirmation_frames": 3,
-    "stop": "Immediate after passing safety gate",
-    "hand_detection": "Command gating only; no landmark features or crop for current CNN",
-    "mirroring": "Display only; model input unmirrored",
-    "prediction_overrides": false
+  "previous_handoff_backup": "models_image/runs/mobilenet_dual_view/previous_handoff",
+  "latency": {
+    "model_size_mb": 9.212747,
+    "device": "mps",
+    "latency_definition": "single image, includes decoding/preprocessing/transfer/forward/softmax; warmup excluded; includes fresh hand localization and both CNN views",
+    "mean_inference_ms": 34.06556825159749,
+    "median_inference_ms": 33.40329206548631
   },
-  "previous_handoff_backup": "models_image/runs/mobilenet_consistency/previous_handoff"
+  "view_order": [
+    "global",
+    "hand"
+  ],
+  "inference_requirements": "Updated CNNPredictor/model/data plus Role 1 MediaPipe extractor and asset. Landmarks locate the crop only; classification uses RGB CNN features. Missing detection duplicates full image."
 }

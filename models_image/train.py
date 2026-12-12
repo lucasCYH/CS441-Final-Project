@@ -15,7 +15,7 @@ from .model import build_model, choose_device
 
 
 def run_epoch(model, loader, criterion, device, optimizer=None, frozen=False, freeze_batchnorm=False, confusion=None,
-              finger_weight=3.0, loss_breakdown=None, consistency_weight=.25):
+              finger_weight=3.0, loss_breakdown=None, consistency_weight=.25, progress_every=0):
     model.train(optimizer is not None)
     if frozen:
         model.features.eval()  # Do not update frozen backbone BatchNorm statistics.
@@ -25,14 +25,16 @@ def run_epoch(model, loader, criterion, device, optimizer=None, frozen=False, fr
                 layer.eval()
     total_loss = loss_weight = correct = count = 0
     with torch.set_grad_enabled(optimizer is not None):
-        for batch in loader:
+        for batch_index, batch in enumerate(loader, 1):
             images, labels, _ = batch[:3]
             images, labels = images.to(device), labels.to(device)
             if optimizer is not None:
                 optimizer.zero_grad(set_to_none=True)
             auxiliary = images.new_zeros(())
             consistency = images.new_zeros(())
-            if optimizer is not None and images.ndim == 5:
+            if getattr(model, 'expects_dual', False):
+                logits = model(images)
+            elif optimizer is not None and images.ndim == 5:
                 if images.shape[1] != 2:
                     raise ValueError('Paired training requires exactly two views')
                 pooled = torch.nn.functional.adaptive_avg_pool2d(model.features(images.flatten(0, 1)), (1, 1)).flatten(1)
@@ -64,6 +66,9 @@ def run_epoch(model, loader, criterion, device, optimizer=None, frozen=False, fr
             loss_weight += batch_weight
             correct += (logits.argmax(1) == labels).sum().item()
             count += len(labels)
+            if optimizer is not None and progress_every and batch_index % progress_every == 0:
+                print(json.dumps(dict(training_batch=batch_index, batches=len(loader),
+                                      loss=total_loss / loss_weight, accuracy=correct / count)), flush=True)
             if confusion is not None:
                 np.add.at(confusion, (labels.detach().cpu().numpy(), logits.argmax(1).detach().cpu().numpy()), 1)
     return total_loss / loss_weight, correct / count
@@ -82,8 +87,9 @@ def main():
     parser.add_argument('--head-lr-multiplier', type=float, default=1.0, help='Optional higher learning rate for a new classifier head')
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--workers', type=int, default=0)
+    parser.add_argument('--log-interval', type=int, default=0, help='Optional training batch progress interval')
     parser.add_argument('--device', default='auto')
-    parser.add_argument('--architecture', choices=['mobilenet_v2', 'resnet18', 'resnet18_spatial'], default='mobilenet_v2')
+    parser.add_argument('--architecture', choices=['mobilenet_v2', 'mobilenet_v2_dual', 'mobilenet_v2_dual_spatial', 'resnet18', 'resnet18_spatial'], default='mobilenet_v2')
     parser.add_argument('--frozen', action='store_true')
     parser.add_argument('--no-pretrained', action='store_true', help='Offline/smoke training only; default uses ImageNet weights')
     parser.add_argument('--class-weights', action='store_true')
@@ -102,9 +108,17 @@ def main():
     parser.add_argument('--paired-views', action='store_true', help='MobileNetV2: original/composite views with feature consistency during training only')
     parser.add_argument('--consistency-weight', type=float, default=.25)
     parser.add_argument('--appearance-augmentation', action='store_true', help='Training-only white-balance/gamma, grayscale and mild blur augmentation')
+    parser.add_argument('--background-suppression', action='store_true', help='Neutralize background outside a padded hand hull in both dual views, at training and inference')
+    parser.add_argument('--hand-mask-style',choices=['hull','anatomical'],default='hull')
+    parser.add_argument('--hand-context-assets', type=Path, help='Training-only face composites and correctly relabeled directional mirrors')
+    parser.add_argument('--context-rotation', type=float, default=0, help='Padded image/landmark rotation range for hand-context training')
+    parser.add_argument('--context-aspect-jitter', type=float, default=0, help='Training-only log aspect-ratio jitter for hand-context images')
     args = parser.parse_args()
+    dual_architecture = args.architecture in ('mobilenet_v2_dual', 'mobilenet_v2_dual_spatial')
     if min(args.epochs, args.patience, args.batch_size) < 1 or args.image_size < 32 or args.lr <= 0:
         parser.error('Positive epochs, patience, batch size, lr and image-size >= 32 required')
+    if args.log_interval < 0:
+        parser.error('--log-interval must be nonnegative')
     if not 0 <= args.dropout < 1 or not 0 <= args.label_smoothing < 1:
         parser.error('Dropout and label smoothing must be in [0, 1)')
     if args.finger_weight < 0:
@@ -121,6 +135,18 @@ def main():
         parser.error('--consistency-weight must be nonnegative')
     if args.paired_views and (args.architecture != 'mobilenet_v2' or not args.composite_assets or args.hand_crop or args.finger_supervision):
         parser.error('--paired-views requires MobileNetV2 and composite assets, without hand-crop/finger auxiliary modes')
+    if dual_architecture and (args.hand_crop or args.composite_assets or args.finger_supervision or args.paired_views):
+        parser.error('Dual-view MobileNet uses full/hand images without other view or auxiliary modes')
+    if args.background_suppression and not dual_architecture:
+        parser.error('--background-suppression requires a dual-view MobileNet')
+    if args.hand_mask_style != 'hull' and not args.background_suppression:
+        parser.error('--hand-mask-style anatomical requires --background-suppression')
+    if args.hand_context_assets and not args.background_suppression:
+        parser.error('--hand-context-assets requires masked dual-view training')
+    if not 0 <= args.context_rotation <= 40 or (args.context_rotation and not args.hand_context_assets):
+        parser.error('--context-rotation must be 0..40 and requires --hand-context-assets')
+    if not 0 <= args.context_aspect_jitter <= .7 or (args.context_aspect_jitter and not args.hand_context_assets):
+        parser.error('--context-aspect-jitter must be 0..0.7 and requires --hand-context-assets')
     frame = read_manifest(args.manifest, args.root)
     train = frame[frame.split == 'train']
     if set(train.label_id) != set(range(8)):
@@ -133,7 +159,13 @@ def main():
         split: DataLoader(GestureDataset(frame[frame.split == split], args.root, args.image_size, split == 'train', args.composite_assets,
                                         finger_supervision=args.finger_supervision and split == 'train', landmarks_path=args.landmarks,
                                         hand_crop=args.hand_crop, paired_views=args.paired_views and split == 'train',
-                                        appearance=args.appearance_augmentation and split == 'train'),
+                                        appearance=args.appearance_augmentation and split == 'train',
+                                        dual_views=dual_architecture,
+                                        background_suppression=args.background_suppression,
+                                        hand_mask_style=args.hand_mask_style,
+                                        context_assets=args.hand_context_assets if split == 'train' else None,
+                                        manifest_path=args.manifest, context_rotation=args.context_rotation,
+                                        context_aspect_jitter=args.context_aspect_jitter),
                           batch_size=args.batch_size, shuffle=split == 'train', num_workers=args.workers)
         for split in ('train', 'val')
     }
@@ -150,13 +182,19 @@ def main():
         if args.init_checkpoint.resolve() == (args.output / 'cnn_model.pt').resolve():
             parser.error('Use a new output directory to preserve the source checkpoint')
         source = torch.load(args.init_checkpoint, map_location='cpu', weights_only=True)
-        if source.get('architecture', 'mobilenet_v2') != args.architecture and not args.init_backbone_only:
+        migrate_dual = args.architecture == 'mobilenet_v2_dual' and source.get('architecture','mobilenet_v2') == 'mobilenet_v2'
+        migrate_spatial = args.architecture == 'mobilenet_v2_dual_spatial' and source.get('architecture') == 'mobilenet_v2_dual'
+        if source.get('architecture', 'mobilenet_v2') != args.architecture and not args.init_backbone_only and not migrate_dual and not migrate_spatial:
             parser.error('Initial checkpoint architecture must match --architecture')
         if source['manifest_sha256'] != hashlib.sha256(args.manifest.read_bytes()).hexdigest():
             raise ValueError('Initial checkpoint and training manifest differ')
     model = build_model(not args.no_pretrained and source is None, args.frozen, args.architecture)
     if source is not None:
-        if args.init_backbone_only:
+        if args.architecture == 'mobilenet_v2_dual' and source.get('architecture','mobilenet_v2') == 'mobilenet_v2':
+            model.initialize_single_view(source['state_dict'])
+        elif migrate_spatial and not args.init_backbone_only:
+            model.initialize_dual(source['state_dict'])
+        elif args.init_backbone_only:
             backbone = {key.removeprefix('features.'):value for key,value in source['state_dict'].items() if key.startswith('features.')}
             model.features.load_state_dict(backbone)
         else:
@@ -191,7 +229,7 @@ def main():
         breakdown = {} if args.finger_supervision or args.paired_views else None
         train_loss, train_acc = run_epoch(model, loaders['train'], criterion, device, optimizer, args.frozen, args.freeze_batchnorm,
                                          finger_weight=args.finger_weight, loss_breakdown=breakdown,
-                                         consistency_weight=args.consistency_weight)
+                                         consistency_weight=args.consistency_weight, progress_every=args.log_interval)
         val_confusion = np.zeros((8, 8), dtype=int)
         val_loss, val_acc = run_epoch(model, loaders['val'], validation_criterion, device, confusion=val_confusion)
         original_loss = val_loss

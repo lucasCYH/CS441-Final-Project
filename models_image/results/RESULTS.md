@@ -1,60 +1,47 @@
-# MobileNetV2 Results
+# Dual-view MobileNetV2 results
 
-The user selected the full-frame 320px MobileNetV2 consistency-trained model for handoff. `cnn_model.pt`, `preds_cnn.csv` and every active evaluation file correspond to checkpoint SHA-256 `ef7d31f9d1d3f398c324799ad885c786f867522c4b43b725f26bc8d04ec88813`. This is the same MobileNetV2 architecture and state layout as the previous model, with no ResNet, crop/localizer, MLP fallback, or class-specific prediction override at inference.
+The user selected this model after qualitatively observing improvement in the demo. No measured webcam accuracy is claimed. Formal checkpoint SHA-256: `c519495dce09315b1fbfdc356e4cb81d1bb27f0bcfcf5b42ad83cf93fb253f89`. The model, prediction CSV, learning curves, error cases and audit matrices match this checkpoint.
 
-## Selected model and evaluation
+## Architecture and preprocessing
 
-| Metric | Previous model | Current model |
+A single shared MobileNetV2 backbone encodes two RGB views: the unmirrored full image and a padded, unrotated hand crop. Pooled 1280-dimensional features from each view are concatenated and classified by a learned eight-way linear head. The classifier consumes RGB features, not landmark coordinates. There is no MLP classifier, directional rule, or class-dependent routing.
+
+Role 1 MediaPipe landmarks locate the crop only. This is an additional inference dependency compared with the previous full-frame model. The wrapper uses the existing extractor automatically, or reuses caller-provided raw landmarks and detection flag. When localization fails, the full image is used in both views, as in training. Both views preserve aspect ratio, pad to 320px and use ImageNet normalization. Camera input must remain unmirrored; preview mirroring is display-only.
+
+Initialization copied the baseline feature weights and classifier into the global half, with zero local-head weights. Baseline-equivalent outputs before optimization and nonzero local-head training gradients were verified. Model size is **9.21 MB**; the backbone is shared, not duplicated.
+
+## Training and selection
+
+Only existing manifest train/val images and raw landmark annotations were used. Neither newly collected real-world test photos nor original test images were used for training or selection. Six epochs used AdamW, backbone/head learning rates 0.00001/0.0001, batch 16 images (32 views), dropout 0.3, label smoothing 0.03, frozen BatchNorm and orientation-safe appearance augmentation. No horizontal flips or rotation normalization. Lowest original-validation class cross-entropy selected epoch 4, not the final epoch. This is a combined architecture/preprocessing experiment, not an isolated retraining ablation.
+
+## Selected-model results
+
+| Metric | Previous single-view | Current dual-view |
 | --- | ---: | ---: |
-| Validation accuracy (1,335 images) | 94.31% | 94.91% |
-| Test accuracy (1,660 images) | 96.27% | 96.02% |
-| Model size | 9.17 MB | 9.17 MB |
+| Validation, 1,335 images | 94.91% | 95.51% |
+| Test, 1,660 images | 96.02% | 96.87% |
 
-The model was fixed and selected before exporting its test predictions; test results were not used to retune this candidate. Selection minimizes mean original/composite validation class cross-entropy (0.22702 versus 0.24951). Test accuracy decreases by four images; this tradeoff is retained rather than hidden. User selection after the demo is qualitative acceptance, not a measured live-camera accuracy estimate.
+Fresh localization on all validation images agrees with cached-landmark accuracy (95.51%). Training validation tensors and inference with the same landmarks produce matching probabilities. Mean full-pipeline inference over all 2,995 validation/test images is **34.07 ms/image**, including fresh localization, decoding, both views, CNN and softmax; warmup excluded, with no concurrent training or camera. The previous 13.80 ms excluded localization and is not an equivalent end-to-end comparison. The demo reuses its existing localization, avoiding a second detection call.
 
-Mean single-image inference over all 2,995 validation/test images: **13.80 ms** on Mac GPU, including decoding, padding/normalization, transfer, forward pass and softmax; warmup excluded. The matched 64-validation-image baseline/current benchmark was 12.82/13.04 ms. No training or camera ran during timing. CPU/MPS probabilities differed by less than 0.00000024 in the checked example.
-
-## Training
-
-Existing 5,305 training images and split-local foreground/background assets only; no new camera photos were collected. Each original/composite pair has the same label. Both views receive classification supervision, plus 0.25 cosine alignment of pooled features. Training adds white-balance/gamma changes, 15% grayscale and 20% mild blur alongside small orientation-safe affine/color augmentation. No horizontal flips or rotation normalization are used.
-
-AdamW: learning rate 0.00003, weight decay 0.0001, 16 pairs/32 views per batch, dropout 0.3, label smoothing 0.03, fixed BatchNorm statistics. Maximum 10 epochs, patience 4, learning-rate reduction on plateau; stopped at 9 and selected epoch 5. Training accuracy counts both views, not independent samples. Consistency loss is excluded from validation selection.
-
-## Per-class recall
-
-| Class | Validation | Test |
+| Class | Validation recall | Test recall |
 | --- | ---: | ---: |
-| stop | 91.67% | 97.50% |
-| forward | 90.13% | 95.50% |
-| backward | 95.83% | 94.00% |
+| stop | 96.11% | 99.00% |
+| forward | 90.13% | 96.00% |
+| backward | 96.43% | 96.00% |
 | left | 100.00% | 100.00% |
 | right | 100.00% | 100.00% |
-| speed_up | 96.45% | 96.00% |
-| slow_down | 97.53% | 96.50% |
-| no_or_other_gesture | 88.59% | 90.38% |
+| speed_up | 95.86% | 96.50% |
+| slow_down | 99.38% | 97.00% |
+| no_or_other_gesture | 86.96% | 91.92% |
 
-Full precision/recall/F1 and confusion matrices are in `audit/` (six files). Current representative failures and metadata groups are in `representative_errors.png`, `error_cases.csv` and `robustness_groups.csv`.
+Full precision/recall/F1 and confusion matrices remain in `audit/` (six files). Original-validation NO/OTHER recall decreases from 88.59% to 86.96%, and SPEED_UP from 96.45% to 95.86%. STOP improves from 91.67% to 96.11%. These tradeoffs are retained explicitly.
 
-## Validation robustness and limitations
+Within the same trained model, zeroing local features reduces validation accuracy to 94.76%; replacing the localized view with another full image gives 95.21%. These are branch-occlusion checks, not independently retrained controls or proof of webcam improvement.
 
-| Existing-validation condition | Previous | Current |
-| --- | ---: | ---: |
-| original | 94.31% | 94.91% |
-| composite | 92.28% | 91.31% |
-| warm | 92.73% | 93.86% |
-| dim | 94.16% | 94.53% |
-| blur | 92.28% | 93.33% |
+## Limitations and integration
 
-These are deterministic synthetic changes to the same validation images, not independent subjects or a webcam benchmark. Changed-background accuracy regresses by 0.97 percentage points. Original validation FORWARD and BACKWARD recalls also decrease; STOP, SPEED_UP and NO/OTHER improve. LEFT/RIGHT remain 100% within this dataset, which has not guaranteed stable webcam recognition in prior experiments.
+Anoshal left/right subject IDs are artificial index buckets, so split IDs do not prove actual cross-person independence. LEFT/RIGHT remain 100% on the existing validation/test distribution, which has not guaranteed live success in previous trials. No quantified real-camera claim is made. All manifest lighting/background tags are normal/plain; actual dim/cluttered subgroup estimates are unavailable.
 
-All manifest lighting/background tags are normal/plain; actual dim/cluttered subgroup estimates are unavailable. Anoshal left/right subject IDs are artificial image-index buckets, not verified person identities. Disjoint manifest IDs therefore do not establish real cross-person independence.
+Sync `model.py`, `data.py`, `inference.py`, Role 1 extractor/assets and the weights. An old single-view model definition cannot load this head correctly. Use `CNNPredictor.predict_bgr(frame)`; callers may provide raw landmarks and detection flag to reuse localization. The GUI Gesture is the unmodified CNN argmax. Hand presence, confidence 0.37, class-7 rejection, three-frame confirmation and immediate accepted STOP affect command execution only. The default demo remains MLP; use `--model cnn` for this formal CNN.
 
-## Integration and demo behavior
-
-Use `CNNPredictor.predict_bgr(frame_bgr)` on the original unmirrored OpenCV frame. The wrapper converts BGR to RGB, preserves aspect ratio while padding to 320px, applies ImageNet normalization, sets evaluation mode, and returns eight softmax probabilities in `config/labels.json` order. The current model does not use passed landmark coordinates to classify or crop.
-
-The displayed Gesture is exactly the CNN argmax. The demo separately blocks commands when no hand is detected, confidence is below 0.37, or class 7 wins. Non-STOP commands require three consecutive matching accepted frames; STOP executes immediately after passing the gate. These rules do not rewrite probabilities or labels. Preview mirroring, score printing and the I-key input preview do not affect predictions. Start explicitly with `--model cnn`; the teammate demo otherwise defaults to MLP.
-
-## Preservation
-
-The complete previous handoff, including model, CSV and old reports, is retained locally at `runs/mobilenet_consistency/previous_handoff/`. Earlier experimental models, caches and logs remain local and ignored by Git. Old test-perturbation artifacts are archived rather than mixed with current-model results. Exact source hashes, settings and artifact hashes are in `training_protocol.json`; the initial checkpoint and code snapshots are retained locally in the run folder.
+The complete previous handoff is retained locally at `runs/mobilenet_dual_view/previous_handoff/`. Earlier experiments, caches and logs remain retained and ignored by Git. Old single-view perturbation results are archived instead of being labeled as current-model results. Exact settings/source/artifact hashes are in `training_protocol.json`.

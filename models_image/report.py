@@ -67,10 +67,12 @@ def export_predictions(checkpoint, frame, root, output, device='auto'):
     predictions = pd.DataFrame(rows)
     predictions.to_csv(output / 'preds_cnn.csv', index=False)
     summary = {'model_size_mb': Path(checkpoint).stat().st_size / 1e6, 'device': str(predictor.device),
-               'latency_definition': 'single image, includes decoding/preprocessing/transfer/forward/softmax; warmup excluded',
+               'latency_definition': 'single image, includes decoding/preprocessing/transfer/forward/softmax; warmup excluded'
+                   + ('; includes fresh hand localization and both CNN views' if predictor.dual_views else ''),
                'mean_inference_ms': float(predictions.inference_ms.mean()),
                'median_inference_ms': float(predictions.inference_ms.median())}
     (results / 'inference_summary.json').write_text(json.dumps(summary, indent=2))
+    predictor.close()
 
 
 def analyze(frame, root, output, include_stress=True):
