@@ -54,15 +54,21 @@ You can also check packages for your specific role only (e.g., `python check_env
 ├── config/
 │   └── labels.json              # Canonical 8-class gesture & robot action mapping
 ├── docs/
+│   ├── DATA_COLLECTION_GUIDE.md # Teammate photo collection guide for the real-world test set
 │   └── examples/                # Visual reference thumbnails for all 8 gesture classes
 ├── data_pipeline/               # [Role 1] Dataset curation, manifest, landmark extraction
 │   ├── README.md                # Detailed Role 1 pipeline & data-handoff guide
 │   ├── extract_landmarks.py     # extract_landmarks(image) -> (raw_vec, norm_vec, hand_detected)
 │   ├── build_manifest.py        # Subject-disjoint split, manifest.csv & dataset_stats.json
 │   ├── export_landmarks.py      # Batch export to landmarks_raw.npz & landmarks_norm.npz
+│   ├── build_real_test.py       # Build self-collected real-world test manifest, stats & .npz landmarks
 │   ├── import_hagrid.py         # Download & curate HaGRID Sample 30k from Hugging Face
 │   ├── import_anoshal_lr.py     # Import border-cropped left/right images (unmirrored view)
 │   ├── generate_negatives.py    # Zero-video negative sample generator (class 7)
+│   ├── manifest_real_test.csv   # 228 self-collected real-world test images (4 team members)
+│   ├── real_test_stats.json     # Class, subject, tagged lighting/background & hand-detection stats
+│   ├── landmarks_real_test_raw.npz  # Raw 63-D MediaPipe landmarks for real_test
+│   ├── landmarks_real_test_norm.npz # Position/scale-normalized 63-D landmarks for real_test
 │   └── tests/test_pipeline.py   # Unit & smoke tests
 ├── models_landmark/             # [Role 2] KNN, MLP, normalization ablation, preds_*.csv
 ├── models_image/                # [Role 3] CNN / transfer learning, Grad-CAM, preds_cnn.csv
@@ -72,8 +78,8 @@ You can also check packages for your specific role only (e.g., `python check_env
 ```
 
 > **Git & Dataset Distribution:** `.gitignore` excludes `.venv/`, `data_pipeline/raw/`, and `data_pipeline/images/`.
-> - **Role 2 & Role 4:** `data_pipeline/manifest.csv`, `data_pipeline/landmarks_raw.npz`, and `data_pipeline/landmarks_norm.npz` are tracked directly in Git — just `git clone` / `git pull` and start immediately!
-> - **Role 3 (Images for CNN):** Download `images_v1.zip` from this repository's **GitHub Releases (`data-v1`)** and unzip it at the repository root (`unzip images_v1.zip`) so files live at `data_pipeline/images/{train,val,test}/img_XXXXX.jpg`.
+> - **Role 2 & Role 4:** `data_pipeline/manifest.csv`, `data_pipeline/landmarks_{raw,norm}.npz`, and the self-collected real-world test files (`manifest_real_test.csv`, `real_test_stats.json`, `landmarks_real_test_{raw,norm}.npz`) are tracked directly in Git — just `git clone` / `git pull` and start immediately!
+> - **Role 3 (Images for CNN):** Download `images_v1.zip` from this repository's **GitHub Releases (`data-v1`)** and unzip it at the repository root (`unzip images_v1.zip`) so files live at `data_pipeline/images/{train,val,test}/img_XXXXX.jpg`. For the 228-image real-world test set, download `images_real_test.zip` from **GitHub Releases (`data-real-test-v1`)** and unzip it at the repository root so files live at `data_pipeline/images/real_test/real_XXXXX.jpg`.
 
 ---
 
@@ -89,6 +95,11 @@ id_train, hand_train = data["id_train"], data["hand_train"]  # hand_train in {0,
 
 X_val, y_val, id_val, hand_val = data["X_val"], data["y_val"], data["id_val"], data["hand_val"]
 X_test, y_test, id_test, hand_test = data["X_test"], data["y_test"], data["id_test"], data["hand_test"]
+
+# Self-collected Real-World Test Set (228 images, 4 unseen team members)
+real = np.load("data_pipeline/landmarks_real_test_norm.npz")  # or landmarks_real_test_raw.npz
+X_real, y_real = real["X_real_test"], real["y_real_test"]
+id_real, hand_real = real["id_real_test"], real["hand_real_test"]
 ```
 - `X_*` is `float32` of shape `(N, 63)` (21 landmarks × `(x, y, z)`).
 - When `hand_* == 0` (MediaPipe detected no hand), `X_*[i]` is an all-zero vector.
@@ -106,6 +117,9 @@ test_df = df[df["split"] == "test"]
 sample = train_df.iloc[0]
 img = Image.open(sample["filepath"]).convert("RGB")  # relative to repo root
 label = int(sample["label_id"])  # 0..7 matching config/labels.json
+
+# Self-collected Real-World Test Set (unzip images_real_test.zip at repo root)
+real_df = pd.read_csv("data_pipeline/manifest_real_test.csv")  # split == "real_test"; metadata_tagged indicates explicit lighting/bg tags
 ```
 
 ### Role 4 (`eval_and_robot/`): Live Landmark Extraction
