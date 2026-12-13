@@ -1,34 +1,28 @@
-# Role 3: MobileNetV2 Gesture Recognition
+# Role 3: Spatial-hand MobileNetV2
 
-Full-frame RGB MobileNetV2, 320px, eight classes from `config/labels.json`. This is the user-selected consistency-trained version; no ResNet or hand cropping is used by this checkpoint.
+The selected model shares a MobileNetV2 backbone between masked full-frame and hand-crop RGB images, combining global features with a **2×2 hand feature layout** for eight-class classification.
 
-Validation **94.91%**, test **96.02%**, size **9.17 MB**, mean inference **13.80 ms/image** on Mac GPU. Some robustness checks improve, while changed-background accuracy and test accuracy slightly regress. Live-camera accuracy has not been quantified. See `results/RESULTS.md` for the complete comparison and limitations.
+Validation **93.33%**, test **94.58%**, size **9.34 MB**. Mean complete inference: **36.32 ms/image** on Mac GPU, including fresh hand localization. The user observed live improvement; no measured webcam accuracy is claimed. Full metrics and limitations: `results/RESULTS.md`.
 
 ## Handoff
 
-- `cnn_model.pt`: selected model.
-- `preds_cnn.csv`: matching 2,995 validation/test predictions for Role 4.
-- `inference.py`, `model.py`, `data.py`: use the repository's inference code with the weights.
-- `results/`: matching curves, errors, protocol and six validation/test audit files.
-- `runs/`, `.torch/`, `logs/`: local backups, caches and experiments; ignored by Git and retained.
+- `cnn_model.pt` and `preds_cnn.csv` match this spatial checkpoint and all 2,995 validation/test images.
+- Sync `model.py`, `inference.py` and `data.py`; old model factories cannot load `mobilenet_v2_dual_spatial`.
+- Role 1's MediaPipe extractor/asset is required for masking/cropping. CNN classifies RGB; green preview dots and MLP outputs are not inputs.
+- `results/audit/` contains validation/test confusion matrices and per-class metrics.
+- `runs/`, `.torch/` and `logs/` remain local and ignored. The previous handoff is backed up in `runs/mobilenet_spatial_hand/previous_handoff/`.
 
-## Inference and demo
+## Inference
 
 ```python
 from models_image.inference import CNNPredictor
 cnn = CNNPredictor("models_image/cnn_model.pt")
 probs = cnn.predict_bgr(frame_bgr)  # Original, unmirrored OpenCV frame
-label = int(probs.argmax())
+# Optional reuse: raw_landmarks=raw, hand_detected=found
 ```
 
-The wrapper handles RGB conversion, aspect-ratio-preserving padding, normalization and softmax. PIL RGB images and paths can use `predict_proba`. Keep input unmirrored; mirror only the display.
-
-```bash
-python eval_and_robot/demo.py --model cnn
-```
-
-Gesture is the unmodified CNN argmax. The command gate separately uses hand presence, a 0.37 threshold, three-frame confirmation and immediate accepted STOP. No MLP fallback or directional overrides are used. Press **I** to view the actual CNN input; `--diagnostic` disables commands. No camera images are saved.
+The wrapper builds two 320px views and returns eight probabilities. Missing localization uses the full frame in both views. No demo-specific correction or MLP fallback is required; teammate demos can call this interface directly.
 
 ## Training
 
-The same MobileNetV2 is fine-tuned with original/composite pairs, supervised classification plus feature consistency, and train-only lighting/grayscale/blur augmentation. BatchNorm statistics are frozen; no horizontal flips are used. Existing landmarks seed training-only masks, so inference needs no landmark model. Settings and source hashes are recorded in `results/training_protocol.json`; original weights and code snapshots remain in the local run folder.
+Existing training/validation data only; two fine-tuning epochs, selected epoch 1 by validation cross-entropy. Training adds appearance/pose changes, label-correct directional mirrors and train-only face composites. Settings, initialization/source hashes and checks are in `results/training_protocol.json`; training-only assets are not required for inference. Test images and collected real-world test photos were excluded from training and checkpoint selection.

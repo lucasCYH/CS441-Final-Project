@@ -122,6 +122,18 @@ Outputs:
 - `data_pipeline/landmarks_raw.npz`
 - `data_pipeline/landmarks_norm.npz`
 
+### Step D: Build Self-Collected Real-World Test Set (`real_test`)
+Place self-collected team/friend photos under `data_pipeline/raw/real_test/<subject_id>/<label_name>/` (following `docs/DATA_COLLECTION_GUIDE.md`), then run:
+```bash
+python -m data_pipeline.build_real_test
+```
+Outputs (kept separate from the public `manifest.csv` so trained models can be evaluated without retraining):
+- `data_pipeline/images/real_test/real_XXXXX.jpg` (EXIF-transposed RGB JPEG, ≤ 640 px; gitignored, distributed via GitHub Releases `data-real-test-v1` as `images_real_test.zip`)
+- `data_pipeline/manifest_real_test.csv` — 228 real-world test rows (`split="real_test"`, plus `metadata_tagged` boolean marking the 115 explicitly tagged `bright`/`normal`/`dim` and `plain`/`cluttered` images)
+- `data_pipeline/real_test_stats.json` — per-subject, per-class, tagged lighting/background, and MediaPipe hand-detection statistics
+- `data_pipeline/landmarks_real_test_raw.npz` — raw 63-D MediaPipe landmarks (`X_real_test`, `y_real_test`, `id_real_test`, `hand_real_test`)
+- `data_pipeline/landmarks_real_test_norm.npz` — wrist-centered, max-span-scaled 63-D landmarks (`X_real_test`, `y_real_test`, `id_real_test`, `hand_real_test`)
+
 ---
 
 ## 4. Output Contracts for Teammates
@@ -133,6 +145,8 @@ Both `landmarks_raw.npz` and `landmarks_norm.npz` contain identical keys and ord
 - `id_train`, `id_val`, `id_test`: string array of `image_id` matching `manifest.csv`
 - `hand_train`, `hand_val`, `hand_test`: `np.int8`, `1` if MediaPipe detected a hand else `0`
 
+For the self-collected real-world test set, `landmarks_real_test_raw.npz` and `landmarks_real_test_norm.npz` follow the same schema with keys `X_real_test`, `y_real_test`, `id_real_test`, `hand_real_test` (matching `manifest_real_test.csv`).
+
 Normalization applied in `landmarks_norm.npz`:
 1. Translate wrist (landmark `0`) to `(0, 0, 0)`.
 2. Divide all 21 landmarks by the max 3D Euclidean distance from the wrist.
@@ -140,7 +154,8 @@ Normalization applied in `landmarks_norm.npz`:
 
 ### Role 3 (`models_image/`): `manifest.csv` + Standardized Images
 Columns: `image_id,filepath,label_id,split,subject_id,lighting,background`  
-All `filepath` entries are POSIX relative paths from the repo root (e.g., `data_pipeline/images/train/img_00001.jpg`).
+All `filepath` entries are POSIX relative paths from the repo root (e.g., `data_pipeline/images/train/img_00001.jpg`).  
+For real-world testing, `manifest_real_test.csv` uses the same columns with `split="real_test"` plus `metadata_tagged` (`True`/`False`) indicating whether `lighting`/`background` were explicitly annotated in the source filename/folder (unzip `images_real_test.zip` at the repo root so images sit at `data_pipeline/images/real_test/real_XXXXX.jpg`).
 
 ### Role 4 (`eval_and_robot/`): Live Extraction API
 ```python

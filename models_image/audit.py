@@ -110,7 +110,7 @@ def main():
     names = [predictor.labels[str(i)]['name'] for i in range(8)]
     manifest = pd.read_csv(args.manifest)
     if args.composite_assets:
-        if predictor.hand_crop:
+        if predictor.hand_crop or predictor.dual_views:
             parser.error('Composite-domain audit is for full-frame models; evaluate hand-crop inference on original images')
         evaluate_domains(predictor, manifest, args.composite_assets, args.output)
         return

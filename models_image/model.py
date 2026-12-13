@@ -4,6 +4,58 @@ from torch import nn
 from torchvision.models import mobilenet_v2, MobileNet_V2_Weights, resnet18, ResNet18_Weights
 
 
+class DualViewMobileNet(nn.Module):
+    """Shared MobileNet features with learned global/hand-view fusion."""
+    expects_dual = True
+
+    def __init__(self, pretrained=False):
+        super().__init__()
+        base = mobilenet_v2(weights=MobileNet_V2_Weights.DEFAULT if pretrained else None)
+        self.features = base.features
+        self.last_channel = base.last_channel
+        self.classifier = nn.Sequential(nn.Dropout(.3), nn.Linear(2 * self.last_channel, 8))
+
+    def initialize_single_view(self, state):
+        self.features.load_state_dict({k.removeprefix('features.'):v for k,v in state.items() if k.startswith('features.')})
+        with torch.no_grad():
+            self.classifier[1].weight.zero_()
+            self.classifier[1].weight[:, :self.last_channel].copy_(state['classifier.1.weight'])
+            self.classifier[1].bias.copy_(state['classifier.1.bias'])
+
+    def forward(self, images):
+        if images.ndim != 5 or images.shape[1] != 2:
+            raise ValueError('Expected [batch, global/hand views, RGB, height, width]')
+        features = self.features(images.flatten(0, 1))
+        pooled = torch.nn.functional.adaptive_avg_pool2d(features, 1).flatten(1)
+        return self.classifier(pooled.reshape(images.shape[0], -1))
+
+
+class SpatialHandMobileNet(DualViewMobileNet):
+    """Retain four hand regions alongside the global image descriptor."""
+    def __init__(self, pretrained=False):
+        super().__init__(pretrained)
+        self.classifier = nn.Sequential(nn.Dropout(.3), nn.Linear(5 * self.last_channel, 8))
+
+    def initialize_dual(self, state):
+        self.features.load_state_dict({k.removeprefix('features.'): v
+                                       for k, v in state.items() if k.startswith('features.')})
+        channels = self.last_channel
+        with torch.no_grad():
+            old = state['classifier.1.weight']
+            self.classifier[1].weight[:, :channels].copy_(old[:, :channels])
+            self.classifier[1].weight[:, channels:].copy_(old[:, channels:].repeat_interleave(4, dim=1) / 4)
+            self.classifier[1].bias.copy_(state['classifier.1.bias'])
+
+    def forward(self, images):
+        if images.ndim != 5 or images.shape[1] != 2:
+            raise ValueError('Expected [batch, global/hand views, RGB, height, width]')
+        features = self.features(images.flatten(0, 1))
+        views = features.reshape(images.shape[0], 2, *features.shape[1:])
+        global_features = views[:, 0].mean(dim=(-2, -1))
+        hand_features = spatial_grid_pool(views[:, 1], bins=2)
+        return self.classifier(torch.cat([global_features, hand_features], dim=1))
+
+
 class ResNetClassifier(nn.Module):
     """Expose the same backbone/head interface as MobileNet for training."""
     def __init__(self, pretrained=False):
@@ -53,6 +105,10 @@ def build_model(pretrained=False, frozen=False, architecture='mobilenet_v2'):
     if architecture == 'mobilenet_v2':
         model = mobilenet_v2(weights=MobileNet_V2_Weights.DEFAULT if pretrained else None)
         model.classifier[1] = nn.Linear(model.last_channel, 8)
+    elif architecture == 'mobilenet_v2_dual':
+        model = DualViewMobileNet(pretrained)
+    elif architecture == 'mobilenet_v2_dual_spatial':
+        model = SpatialHandMobileNet(pretrained)
     elif architecture == 'resnet18':
         model = ResNetClassifier(pretrained)
     elif architecture == 'resnet18_spatial':

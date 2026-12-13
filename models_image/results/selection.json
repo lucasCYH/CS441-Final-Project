@@ -1,38 +1,7 @@
 {
-  "selected_run": "models_image/runs/mobilenet_consistency",
-  "rationale": "Selected the lowest validation cross-entropy across the completed experiments; each run also selected its epoch by validation loss. No test predictions were used.",
-  "manifest_sha256": "207cbcb7cefa70b418e32cb35d9589fa39d66f733de4aa7fe300da0cec373170",
-  "validation_protocol": "mean_original_and_composite_cross_entropy",
-  "candidates": [
-    {
-      "run": "models_image/runs/domain_generalization",
-      "frozen": false,
-      "learning_rate": 0.0001,
-      "epochs_completed": 12,
-      "selected_epoch": 9,
-      "val_loss": 0.24950966963942134,
-      "val_accuracy": 0.9430711610486892,
-      "image_size": 320,
-      "architecture": "mobilenet_v2",
-      "dropout": 0.4,
-      "label_smoothing": 0.05,
-      "freeze_batchnorm": false,
-      "init_checkpoint": "models_image/cnn_model.pt"
-    },
-    {
-      "run": "models_image/runs/mobilenet_consistency",
-      "frozen": false,
-      "learning_rate": 3e-05,
-      "epochs_completed": 9,
-      "selected_epoch": 5,
-      "val_loss": 0.22701568720994816,
-      "val_accuracy": 0.949063670411985,
-      "image_size": 320,
-      "architecture": "mobilenet_v2",
-      "dropout": 0.3,
-      "label_smoothing": 0.03,
-      "freeze_batchnorm": true,
-      "init_checkpoint": "/Users/lyc/Documents/uiuc/cs441/final/CS441-Final-Project/models_image/runs/mobilenet_consistency/baseline_cnn_model.pt"
-    }
-  ]
+  "selected_run": "models_image/runs/mobilenet_spatial_hand",
+  "selected_epoch": 1,
+  "rationale": "Epoch selected by original-validation cross-entropy; user reported webcam improvement and selected spatial architecture before this first test export",
+  "checkpoint_sha256": "ce3dac9176d07bf9c40715c7f57b08863e7aefdacb4cb67a3f32197074e7fba0",
+  "test_used_for_selection": false
 }

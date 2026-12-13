@@ -4,13 +4,48 @@ import random
 import numpy as np
 import pandas as pd
 import torch
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageDraw, ImageFilter
 from torch.utils.data import Dataset
 from torchvision import transforms
 
 ROOT = Path(__file__).resolve().parents[1]
 MEAN = (0.485, 0.456, 0.406)
 STD = (0.229, 0.224, 0.225)
+
+
+def suppress_background(image, raw, detected, style='hull'):
+    """Keep a padded hull or palm/finger mask, estimated from hand landmarks."""
+    if not detected:
+        return image
+    import cv2
+    points = np.asarray(raw, dtype=np.float32).reshape(21,3)[:,:2]
+    if not np.isfinite(points).all():
+        raise ValueError('Hand landmarks must be finite')
+    points = points * [image.width,image.height]
+    span = float(np.ptp(points,axis=0).max())
+    if span < 2:
+        return image
+    if style not in ['hull','anatomical']:
+        raise ValueError('Unknown hand mask style')
+    palm = points[[0,1,2,5,9,13,17]] if style == 'anatomical' else points
+    hull = cv2.convexHull(np.rint(palm).astype(np.int32)).reshape(-1,2)
+    vertices = [tuple(map(int,p)) for p in hull]
+    radius = max(2,round(span*.12)) if style == 'hull' else max(2,round(span*.095))
+    mask = Image.new('L',image.size,0)
+    draw = ImageDraw.Draw(mask)
+    draw.polygon(vertices,fill=255)
+    draw.line(vertices+vertices[:1],fill=255,width=2*radius)
+    for x,y in vertices:
+        draw.ellipse((x-radius,y-radius,x+radius,y+radius),fill=255)
+    if style == 'anatomical':
+        finger_radius = max(2,round(float(np.clip(np.linalg.norm(points[5]-points[17])*.16,span*.045,span*.085))))
+        for chain in [[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]]:
+            joints = [tuple(map(int,np.rint(points[k]))) for k in chain]
+            draw.line(joints,fill=255,width=2*finger_radius)
+            for x,y in joints:
+                draw.ellipse((x-finger_radius,y-finger_radius,x+finger_radius,y+finger_radius),fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(max(.5,radius*.12)))
+    return Image.composite(image,Image.new('RGB',image.size,(124,116,104)),mask)
 
 
 def crop_hand(image, raw, detected, training=False):
@@ -70,15 +105,17 @@ def read_manifest(path, root=ROOT):
     return frame
 
 
-def image_transform(size=224, training=False, appearance=False):
+def image_transform(size=224, training=False, appearance=False, neutral_background=False):
     # Callers first pad to a square, preserving aspect ratio and fingertips.
     operations = [transforms.Resize(size), transforms.CenterCrop(size)]
     if training:
         operations += [
-            transforms.RandomAffine(degrees=10, translate=(0.04, 0.04), scale=(0.9, 1.05)),
-            transforms.ColorJitter(brightness=0.25, contrast=0.25, saturation=0.1),
+            transforms.RandomAffine(degrees=10, translate=(0.04, 0.04), scale=(0.9, 1.05),
+                                    fill=(124,116,104) if neutral_background else 0),
         ]
-        if appearance:
+        if not neutral_background:
+            operations.append(transforms.ColorJitter(brightness=0.25, contrast=0.25, saturation=0.1))
+        if appearance and not neutral_background:
             from .augmentation import appearance_augment
             operations.append(appearance_augment)
     operations += [transforms.ToTensor(), transforms.Normalize(MEAN, STD)]
@@ -99,21 +136,38 @@ def load_image(image):
 class GestureDataset(Dataset):
     def __init__(self, frame, root=ROOT, size=224, training=False, composite_assets=None, composite_evaluation=False,
                  finger_supervision=False, landmarks_path=ROOT/'data_pipeline/landmarks_raw.npz', hand_crop=False,
-                 paired_views=False, appearance=False):
+                 paired_views=False, appearance=False, dual_views=False, background_suppression=False,
+                 hand_mask_style='hull', context_assets=None, manifest_path=ROOT/'data_pipeline/manifest.csv',
+                 context_rotation=0, context_aspect_jitter=0):
+        if background_suppression and not dual_views:
+            raise ValueError('Background suppression requires dual views')
+        if context_assets and not (training and dual_views and background_suppression):
+            raise ValueError('Hand-context augmentation requires masked dual-view training')
+        if dual_views and (paired_views or composite_assets or finger_supervision or hand_crop):
+            raise ValueError('Dual views use original/full and hand crops only')
         if paired_views and (not training or composite_assets is None or hand_crop or finger_supervision):
             raise ValueError('Paired views require training, composite assets, and no hand-crop/finger auxiliary mode')
         self.frame = frame.reset_index(drop=True)
         self.root = Path(root)
-        self.transform = image_transform(size, training, appearance)
+        self.transform = image_transform(size, training, appearance, background_suppression)
+        self.appearance = appearance
         self.paired_views = paired_views
+        self.dual_views = dual_views
+        self.background_suppression = background_suppression
+        self.hand_mask_style = hand_mask_style
         self.size = size
         self.training = training
         self.composite_evaluation = composite_evaluation
         self.composer = None
+        self.context_augmenter = None
+        if context_assets:
+            from .context_augmentation import HandContextAugmenter
+            self.context_augmenter = HandContextAugmenter(context_assets, manifest_path, context_rotation,
+                                                         context_aspect_jitter)
         self.landmark_lookup = None
         self.hand_crop = hand_crop
         self.finger_supervision = finger_supervision
-        if finger_supervision or hand_crop:
+        if finger_supervision or hand_crop or dual_views:
             split = str(self.frame.iloc[0]['split'])
             with np.load(landmarks_path) as features:
                 self.landmark_lookup = {str(i):(x, bool(h)) for i,x,h in zip(features['id_'+split], features['X_'+split], features['hand_'+split])}
@@ -128,6 +182,22 @@ class GestureDataset(Dataset):
     def __getitem__(self, index):
         row = self.frame.iloc[index]
         image = load_image(self.root / row.filepath)
+        if self.dual_views:
+            raw, detected = self.landmark_lookup[str(row.image_id)]
+            label = int(row.label_id)
+            if self.context_augmenter is not None:
+                image, raw, label = self.context_augmenter(image, raw, detected, row.image_id, label)
+            if self.background_suppression:
+                if self.training:
+                    image = transforms.ColorJitter(brightness=.25,contrast=.25,saturation=.1)(image)
+                    if self.appearance:
+                        from .augmentation import appearance_augment
+                        image = appearance_augment(image)
+                image = suppress_background(image, raw, detected, self.hand_mask_style)
+            local = crop_hand(image, raw, detected, self.training)
+            tensors = [self.transform(ImageOps.pad(view, (self.size,self.size), color=(124,116,104)))
+                       for view in (image,local)]
+            return torch.stack(tensors), label, str(row.image_id)
         if self.paired_views:
             changed = self.composer.compose(row.image_id, image, random)
             views = [self.transform(ImageOps.pad(view, (self.size, self.size), color=(124, 116, 104)))
