@@ -46,7 +46,89 @@ python -m unittest discover -s data_pipeline/tests -v
 You can also check packages for your specific role only (e.g., `python check_env.py --role 2`).
 
 ---
+## Role 4 – Model Evaluation and Robot Navigation Demo
 
+### 1. Real-Time Robot Navigation Demo
+
+The demo uses a trained MLP model and MediaPipe hand landmarks to
+control a virtual robot in real time.
+
+Run the following commands from the project root after installing
+the project dependencies.
+
+```bash
+pip install pygame==2.6.1
+python robot_nav/run_demo.py
+```
+
+Allow camera access when prompted.
+
+### Gesture Controls
+
+| Gesture | Robot Action |
+|---|---|
+| Open palm | Stop |
+| Index finger pointing up | Move forward |
+| Closed fist | Move backward |
+| Two fingers pointing left | Turn left |
+| Two fingers pointing right | Turn right |
+| Thumbs up | Increase speed |
+| Thumbs down | Decrease speed |
+| No hand or invalid gesture | Stop / Reject command |
+
+### Keyboard Controls
+
+- R: Reset the navigation task
+- ESC: Exit the application
+
+### Demo Features
+
+- Real-time visualization of 21 hand landmarks
+- Gesture prediction and confidence display
+- Confidence-based command rejection
+- Three-frame confirmation and immediate STOP priority
+- Collision detection and obstacle avoidance
+- Interactive navigation with coin collection and scoring
+
+The demo uses a confidence threshold of 0.83 to reduce unintended
+robot movements. The MLP threshold selected during the original
+validation analysis was 0.37.
+
+### 2. Model Evaluation
+
+To reproduce the validation results, run:
+
+```bash
+python eval_and_robot/evaluate_all.py
+```
+
+Validation results are saved in:
+
+`eval_and_robot/results/`
+
+### 3. Real-World Test Evaluation
+
+We evaluated KNN, MLP and CNN on 228 self-collected images.
+
+Download `images_real_test.zip` from the
+[GitHub Release](https://github.com/lucasCYH/CS441-Final-Project/releases/tag/data-real-test-v1)
+and place it in the project root. Extraction is not required.
+
+Run:
+
+```bash
+python eval_and_robot/evaluate_real_test.py
+```
+
+The script generates model comparisons, classification reports,
+confusion matrices, safety threshold evaluations and validation
+versus real-world performance comparisons.
+
+Results are saved in:
+
+`eval_and_robot/real_test_results/`
+
+All evaluations use existing trained models without retraining.
 ## Repository Structure
 
 ```text
