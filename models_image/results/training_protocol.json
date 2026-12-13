@@ -1,66 +1,147 @@
 {
-  "architecture": "Shared MobileNetV2 global/hand views; concatenate 1280+1280 features into learned 8-way linear classifier",
-  "initialization": "Global half copies baseline classifier; local half starts at zero, checked baseline-equivalent before optimization",
-  "data": "Existing manifest train/val and existing raw landmarks only; no new real-world test photos read",
-  "inference_dependency": "Role 1 hand detector locates crop only; CNN classifies. No-hand uses full image for both views. Runtime wrapper may reuse caller landmarks.",
-  "selection": "Original validation classification cross-entropy; same validation IDs as baseline",
+  "source_sha256": "140514af24f2fbfe4705fa0d57e51c5cc1861bd8735b32dbb6132217dc36d277",
+  "architecture": "mobilenet_v2_dual_spatial",
+  "hypothesis": "Preserving local spatial layout may distinguish extended fingers from a thumb alone; not an established explanation of all webcam failures",
+  "change": "Global average descriptor plus 2x2 pooled hand descriptors; shared MobileNetV2 backbone",
+  "initial_logit_max_error": 1.1920928955078125e-06,
+  "checks": [
+    "Baseline-equivalent initialization at 320px",
+    "Different hand quadrants receive distinct nonzero gradients",
+    "Aspect/rotation pixels and coordinates align within 1.5 pixels",
+    "Finite dual-view tensors for all 8 classes"
+  ],
+  "data": "Existing train/val only; user screenshots are diagnostic only, not training or checkpoint selection",
+  "formal_model_unchanged": false,
   "test_evaluated": true,
-  "baseline_sha256": "ef7d31f9d1d3f398c324799ad885c786f867522c4b43b725f26bc8d04ec88813",
-  "code_sha256": {
-    "model.py": "67d76406256ba99c63bc1b5400d2c0415956c2ed574eda79e34eed9b58be8069",
-    "train.py": "7943011c05444b644b33ab33097c20d1dedc63240354943b8de7338113805939",
-    "inference.py": "db5e78b68ce57e899d6138e4a84bd300981d7556c9f28bbd01477e957b62a574",
-    "report.py": "8afb82544974d01defe6f20f2de897f406065257f24fd94baba9623729c51762",
-    "data.py": "942e7d97c505eae268b75dce7edb64cfe3d9b277b7238f3d17efa252d66e3c7f"
-  },
-  "live_result": "User reports improvement and chose this model; no quantified webcam accuracy",
-  "selected_epoch": 4,
-  "cached_landmark_accuracy": 0.9550561797752809,
-  "fresh_detector_accuracy": 0.9550561797752809,
-  "baseline_accuracy": 0.949063670411985,
-  "mean_inference_ms": 33.97652993767002,
+  "training_context": "Train-only face composites and label-correct mirrors, padded +/-30 degree rotations, log aspect jitter +/-0.35 (ratio about .70..1.42)",
+  "checkpoint_selection": "Lowest original-validation cross-entropy; controlled checks reported separately",
+  "source_review": "16 randomly sampled training RIGHT crops reviewed; finger-curl/viewpoint differences noted, not automatically relabeled",
+  "training_assets_sha256": "3768f982dc074abfc72e53185674a53630ed561542ad3ca60c7f1beeca994f1e",
+  "selected_epoch": 1,
+  "cached_landmark_accuracy": 0.9333333333333333,
+  "fresh_detector_accuracy": 0.9333333333333333,
+  "baseline_accuracy": 0.9550561797752809,
+  "mean_inference_ms": 35.30621845292604,
   "latency_includes": "Fresh MediaPipe localization + two RGB views + CNN + decoding/preprocessing",
-  "model_size_mb": 9.212747,
-  "checkpoint_sha256": "c519495dce09315b1fbfdc356e4cb81d1bb27f0bcfcf5b42ad83cf93fb253f89",
+  "model_size_mb": 9.335883,
+  "checkpoint_sha256": "ce3dac9176d07bf9c40715c7f57b08863e7aefdacb4cb67a3f32197074e7fba0",
   "preprocessing_parity": "Training validation tensor and wrapper with matching landmarks agree",
-  "epochs_completed": 6,
-  "selected_validation_loss": 0.1553638199644254,
-  "status": "User-selected formal handoff",
-  "branch_checks": {
-    "count": 1335,
-    "accuracies": {
-      "fused": 0.9550561797752809,
-      "local_features_zeroed": 0.947565543071161,
-      "local_view_replaced_by_full": 0.9520599250936329
-    },
-    "interpretation": "Branch-occlusion checks within the same trained model, not independently retrained architecture controls; validation only"
+  "live_result": "User reported substantial improvement; qualitative only, no measured webcam accuracy",
+  "formal_checkpoint_sha256": "ce3dac9176d07bf9c40715c7f57b08863e7aefdacb4cb67a3f32197074e7fba0",
+  "previous_candidate_fresh_validation": 0.9243445692883895,
+  "geometry_check": {
+    "source_images_per_class": 40,
+    "transformations_per_image": 9,
+    "labels": [
+      3,
+      4,
+      5
+    ],
+    "previous_correct": [
+      352,
+      356,
+      327
+    ],
+    "candidate_correct": [
+      359,
+      360,
+      340
+    ],
+    "cases_per_class": 360,
+    "limitations": "Repeated synthetic transforms, not independent camera samples"
   },
+  "status": "User-selected formal spatial handoff",
+  "previous_formal_checkpoint_sha256": "c519495dce09315b1fbfdc356e4cb81d1bb27f0bcfcf5b42ad83cf93fb253f89",
   "selection_before_test_export": true,
-  "validation_accuracy": 0.9550561797752809,
-  "test_accuracy": 0.9686746987951808,
+  "epochs_completed": 2,
+  "training_config": {
+    "manifest": "/Users/lyc/Documents/uiuc/cs441/final/CS441-Final-Project/data_pipeline/manifest.csv",
+    "root": "/Users/lyc/Documents/uiuc/cs441/final/CS441-Final-Project",
+    "output": "models_image/runs/mobilenet_spatial_hand",
+    "epochs": 2,
+    "patience": 2,
+    "batch_size": 16,
+    "image_size": 320,
+    "lr": 1e-05,
+    "head_lr_multiplier": 10.0,
+    "seed": 42,
+    "workers": 0,
+    "log_interval": 64,
+    "device": "mps",
+    "architecture": "mobilenet_v2_dual_spatial",
+    "frozen": false,
+    "no_pretrained": false,
+    "class_weights": false,
+    "skip_export": true,
+    "init_checkpoint": "models_image/runs/mobilenet_spatial_hand/initial_cnn_model.pt",
+    "init_backbone_only": false,
+    "freeze_batchnorm": true,
+    "reduce_lr": false,
+    "dropout": 0.3,
+    "label_smoothing": 0.03,
+    "composite_assets": null,
+    "finger_supervision": false,
+    "finger_weight": 3.0,
+    "landmarks": "/Users/lyc/Documents/uiuc/cs441/final/CS441-Final-Project/data_pipeline/landmarks_raw.npz",
+    "hand_crop": false,
+    "paired_views": false,
+    "consistency_weight": 0.25,
+    "appearance_augmentation": true,
+    "background_suppression": true,
+    "hand_mask_style": "anatomical",
+    "hand_context_assets": "models_image/runs/hand_context_assets",
+    "context_rotation": 30.0,
+    "context_aspect_jitter": 0.35
+  },
+  "evaluation": [
+    {
+      "split": "val",
+      "count": 1335,
+      "accuracy": 0.9333333333333333,
+      "macro_f1": 0.9343629685929187,
+      "false_command_rate": 0.06521739130434782,
+      "mean_inference_ms": 36.57621607831452
+    },
+    {
+      "split": "test",
+      "count": 1660,
+      "accuracy": 0.9457831325301205,
+      "macro_f1": 0.9474015321105729,
+      "false_command_rate": 0.03076923076923077,
+      "mean_inference_ms": 36.12221493063136
+    }
+  ],
+  "previous_handoff_backup": "models_image/runs/mobilenet_spatial_hand/previous_handoff",
+  "inference_requirements": "Updated model.py/inference.py/data.py and Role 1 extractor/asset. Landmarks make approximate palm/finger mask and hand crop; CNN classifies RGB. Missing localization uses full frame in both views.",
+  "view_order": [
+    "masked_global",
+    "masked_hand_crop"
+  ],
+  "latency": {
+    "model_size_mb": 9.335883,
+    "device": "mps",
+    "latency_definition": "single image, includes decoding/preprocessing/transfer/forward/softmax; warmup excluded; includes fresh hand localization and both CNN views",
+    "mean_inference_ms": 36.32458272100098,
+    "median_inference_ms": 35.50749993883073
+  },
   "artifacts_sha256": {
-    "cnn_model.pt": "c519495dce09315b1fbfdc356e4cb81d1bb27f0bcfcf5b42ad83cf93fb253f89",
-    "preds_cnn.csv": "30b35396f7aa8c78a93640eb66693ffd01e4b774a8f9f34c6f645057cf9e599d",
+    "cnn_model.pt": "ce3dac9176d07bf9c40715c7f57b08863e7aefdacb4cb67a3f32197074e7fba0",
+    "preds_cnn.csv": "3645cdfc356ef8115aa9f32ef09f98e0f9ec56249bdc60bec1ba98250895f230",
     "manifest.csv": "207cbcb7cefa70b418e32cb35d9589fa39d66f733de4aa7fe300da0cec373170",
     "labels.json": "683459eb0252eebceb86e4d3e59179411592d968609af152f9a350bea489d1bb"
   },
   "runtime_source_sha256": {
-    "models_image/model.py": "67d76406256ba99c63bc1b5400d2c0415956c2ed574eda79e34eed9b58be8069",
-    "models_image/data.py": "942e7d97c505eae268b75dce7edb64cfe3d9b277b7238f3d17efa252d66e3c7f",
-    "models_image/inference.py": "db5e78b68ce57e899d6138e4a84bd300981d7556c9f28bbd01477e957b62a574",
+    "models_image/model.py": "f459980d65dae38b4c3b5a033600eae172c91db0461f6afd3af6e1be1dcc4342",
+    "models_image/data.py": "e6a4f4c1ed6a6c16fe92375ce9dae4ad807a1c2218fbb8e2caa13e671f30b15d",
+    "models_image/inference.py": "7d3907337a2c0bafffc9c722dd013f390c4bb3f373480018570e30108aa0dc86",
     "data_pipeline/extract_landmarks.py": "9bc524982556bf02d91ce72ebca58c80656d9650dab7b2dc226ff7a6f0036602"
   },
-  "previous_handoff_backup": "models_image/runs/mobilenet_dual_view/previous_handoff",
-  "latency": {
-    "model_size_mb": 9.212747,
-    "device": "mps",
-    "latency_definition": "single image, includes decoding/preprocessing/transfer/forward/softmax; warmup excluded; includes fresh hand localization and both CNN views",
-    "mean_inference_ms": 34.06556825159749,
-    "median_inference_ms": 33.40329206548631
-  },
-  "view_order": [
-    "global",
-    "hand"
-  ],
-  "inference_requirements": "Updated CNNPredictor/model/data plus Role 1 MediaPipe extractor and asset. Landmarks locate the crop only; classification uses RGB CNN features. Missing detection duplicates full image."
+  "training_snapshot_sha256": {
+    "context_augmentation.py": "780754e5f08fda2a7b1b93124e0b9389fbcdff003ca4045bb1d467b505491602",
+    "data.py": "e6a4f4c1ed6a6c16fe92375ce9dae4ad807a1c2218fbb8e2caa13e671f30b15d",
+    "inference.py": "7d3907337a2c0bafffc9c722dd013f390c4bb3f373480018570e30108aa0dc86",
+    "model.py": "f459980d65dae38b4c3b5a033600eae172c91db0461f6afd3af6e1be1dcc4342",
+    "report.py": "01d4d5befd69377431fe82f43dcf086ef027cd58e1834dc3375ad5e5da7625d7",
+    "train.py": "07562b6f2ec03d6507712cff041858538e19f9f91619d8d4a96ecdcdc707c834"
+  }
 }

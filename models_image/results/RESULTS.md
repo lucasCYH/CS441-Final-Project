@@ -1,47 +1,43 @@
-# Dual-view MobileNetV2 results
+# Spatial-hand MobileNetV2 results
 
-The user selected this model after qualitatively observing improvement in the demo. No measured webcam accuracy is claimed. Formal checkpoint SHA-256: `c519495dce09315b1fbfdc356e4cb81d1bb27f0bcfcf5b42ad83cf93fb253f89`. The model, prediction CSV, learning curves, error cases and audit matrices match this checkpoint.
+The formal checkpoint is the spatial model the user reported as substantially better in the webcam demo. SHA-256: `ce3dac9176d07bf9c40715c7f57b08863e7aefdacb4cb67a3f32197074e7fba0`. This is a qualitative live observation, not a measured webcam accuracy.
 
-## Architecture and preprocessing
+## Architecture and training
 
-A single shared MobileNetV2 backbone encodes two RGB views: the unmirrored full image and a padded, unrotated hand crop. Pooled 1280-dimensional features from each view are concatenated and classified by a learned eight-way linear head. The classifier consumes RGB features, not landmark coordinates. There is no MLP classifier, directional rule, or class-dependent routing.
+A shared pretrained MobileNetV2 encodes a masked full-frame image and a hand crop. A global average descriptor (1280 features) and a 2×2 hand descriptor (5120 features) feed an eight-class linear head. MediaPipe coordinates create an approximate palm/finger mask and locate the crop; classification uses RGB CNN features. No MLP output or directional override changes the CNN probabilities. Missing localization uses the full frame for both views. Inputs remain unmirrored, preserve aspect ratio, pad to 320px and use ImageNet normalization.
 
-Role 1 MediaPipe landmarks locate the crop only. This is an additional inference dependency compared with the previous full-frame model. The wrapper uses the existing extractor automatically, or reuses caller-provided raw landmarks and detection flag. When localization fails, the full image is used in both views, as in training. Both views preserve aspect ratio, pad to 320px and use ImageNet normalization. Camera input must remain unmirrored; preview mirroring is display-only.
+Two epochs used AdamW, backbone/head learning rates 0.00001/0.0001, batch size 16, dropout 0.3, label smoothing 0.03 and frozen BatchNorm. Training-only augmentation includes appearance changes, existing-training-photo face composites, LEFT/RIGHT mirrors with swapped labels, ±30° image/landmark rotation and aspect ratios about 0.70–1.42. These are custom training extensions to the original conservative augmentation recommendation. Epoch 1 was selected by original-validation cross-entropy. Original test images and newly collected real-world test photos were excluded from training and checkpoint selection; user screenshots were diagnosis only.
 
-Initialization copied the baseline feature weights and classifier into the global half, with zero local-head weights. Baseline-equivalent outputs before optimization and nonzero local-head training gradients were verified. Model size is **9.21 MB**; the backbone is shared, not duplicated.
+The spatial head was initialized from the previous dual-view weights with baseline-equivalent 320px outputs (checked maximum logit error about 0.0000012); distinct quadrant gradients and training/inference preprocessing parity passed.
 
-## Training and selection
+## Exported evaluation
 
-Only existing manifest train/val images and raw landmark annotations were used. Neither newly collected real-world test photos nor original test images were used for training or selection. Six epochs used AdamW, backbone/head learning rates 0.00001/0.0001, batch 16 images (32 views), dropout 0.3, label smoothing 0.03, frozen BatchNorm and orientation-safe appearance augmentation. No horizontal flips or rotation normalization. Lowest original-validation class cross-entropy selected epoch 4, not the final epoch. This is a combined architecture/preprocessing experiment, not an isolated retraining ablation.
+| Split | Images | Accuracy | Macro F1 | FCR before safety gating | Mean complete latency |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| val | 1335 | 93.33% | 93.44% | 6.52% | 36.576 ms |
+| test | 1660 | 94.58% | 94.74% | 3.08% | 36.122 ms |
 
-## Selected-model results
+Mean complete inference across all 2,995 images is 36.325 ms; model size is 9.34 MB. Timing includes fresh localization, decoding/preprocessing, both RGB views, CNN and softmax, with warmup excluded. Landmark-model classifier-only timings are not equivalent end-to-end measurements.
 
-| Metric | Previous single-view | Current dual-view |
-| --- | ---: | ---: |
-| Validation, 1,335 images | 94.91% | 95.51% |
-| Test, 1,660 images | 96.02% | 96.87% |
-
-Fresh localization on all validation images agrees with cached-landmark accuracy (95.51%). Training validation tensors and inference with the same landmarks produce matching probabilities. Mean full-pipeline inference over all 2,995 validation/test images is **34.07 ms/image**, including fresh localization, decoding, both views, CNN and softmax; warmup excluded, with no concurrent training or camera. The previous 13.80 ms excluded localization and is not an equivalent end-to-end comparison. The demo reuses its existing localization, avoiding a second detection call.
+FCR here is the fraction of true NO/OTHER images whose argmax is a command class, before confidence or temporal gating. All validation/test images are included, including localization failures. The required CNN prediction CSV hand_detected field remains 1 under the repository handoff convention.
 
 | Class | Validation recall | Test recall |
 | --- | ---: | ---: |
-| stop | 96.11% | 99.00% |
-| forward | 90.13% | 96.00% |
-| backward | 96.43% | 96.00% |
+| stop | 93.33% | 96.50% |
+| forward | 86.84% | 91.00% |
+| backward | 90.48% | 88.00% |
 | left | 100.00% | 100.00% |
 | right | 100.00% | 100.00% |
-| speed_up | 95.86% | 96.50% |
-| slow_down | 99.38% | 97.00% |
-| no_or_other_gesture | 86.96% | 91.92% |
+| speed_up | 91.72% | 91.00% |
+| slow_down | 90.74% | 92.50% |
+| no_or_other_gesture | 93.48% | 96.92% |
 
-Full precision/recall/F1 and confusion matrices remain in `audit/` (six files). Original-validation NO/OTHER recall decreases from 88.59% to 86.96%, and SPEED_UP from 96.45% to 95.86%. STOP improves from 91.67% to 96.11%. These tradeoffs are retained explicitly.
+## Comparisons and limitations
 
-Within the same trained model, zeroing local features reduces validation accuracy to 94.76%; replacing the localized view with another full image gives 95.21%. These are branch-occlusion checks, not independently retrained controls or proof of webcam improvement.
+Previous formal dual-view checkpoint validation/test accuracy was 95.51%/96.87%. The spatial model trades some original-dataset accuracy for the user-observed live improvement; see comparison.csv. Relative to its immediate rotation-candidate initialization, fresh validation improved 92.43%→93.33%, while BACKWARD recall decreased 91.07%→90.48%.
 
-## Limitations and integration
+A fixed validation stress check uses 40 source images each for LEFT, RIGHT and SPEED_UP, with nine aspect/tilt combinations per image. Correct cases improved 352→359, 356→360 and 327→340 out of 360 per class. These are repeated synthetic transformations, not independent camera samples or genuine 3D viewpoints.
 
-Anoshal left/right subject IDs are artificial index buckets, so split IDs do not prove actual cross-person independence. LEFT/RIGHT remain 100% on the existing validation/test distribution, which has not guaranteed live success in previous trials. No quantified real-camera claim is made. All manifest lighting/background tags are normal/plain; actual dim/cluttered subgroup estimates are unavailable.
+Anoshal LEFT/RIGHT subject IDs are artificial index buckets, so disjoint manifest IDs do not establish actual cross-person independence. All original manifest conditions are tagged normal/plain; measured dim/cluttered subgroup performance is unavailable. Palm/finger masks are approximate and may retain background or remove hand edges. The self-collected real-world test set was not evaluated by this handoff export.
 
-Sync `model.py`, `data.py`, `inference.py`, Role 1 extractor/assets and the weights. An old single-view model definition cannot load this head correctly. Use `CNNPredictor.predict_bgr(frame)`; callers may provide raw landmarks and detection flag to reuse localization. The GUI Gesture is the unmodified CNN argmax. Hand presence, confidence 0.37, class-7 rejection, three-frame confirmation and immediate accepted STOP affect command execution only. The default demo remains MLP; use `--model cnn` for this formal CNN.
-
-The complete previous handoff is retained locally at `runs/mobilenet_dual_view/previous_handoff/`. Earlier experiments, caches and logs remain retained and ignored by Git. Old single-view perturbation results are archived instead of being labeled as current-model results. Exact settings/source/artifact hashes are in `training_protocol.json`.
+Sync cnn_model.pt with model.py, inference.py and data.py plus the Role 1 extractor/asset. Training-only face assets are not needed at inference. Use CNNPredictor.predict_bgr on the original unmirrored OpenCV frame; caller landmarks can be reused. The old complete handoff is retained in runs/mobilenet_spatial_hand/previous_handoff/.

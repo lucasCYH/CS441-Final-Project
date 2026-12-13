@@ -1,7 +1,7 @@
 {
-  "selected_run": "models_image/runs/mobilenet_dual_view",
-  "selected_epoch": 4,
-  "rationale": "Epoch chosen by original validation class cross-entropy; user selected architecture after demo, before candidate test export. Not ranked against the baseline composite-validation loss.",
-  "checkpoint_sha256": "c519495dce09315b1fbfdc356e4cb81d1bb27f0bcfcf5b42ad83cf93fb253f89",
+  "selected_run": "models_image/runs/mobilenet_spatial_hand",
+  "selected_epoch": 1,
+  "rationale": "Epoch selected by original-validation cross-entropy; user reported webcam improvement and selected spatial architecture before this first test export",
+  "checkpoint_sha256": "ce3dac9176d07bf9c40715c7f57b08863e7aefdacb4cb67a3f32197074e7fba0",
   "test_used_for_selection": false
 }

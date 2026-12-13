@@ -8,10 +8,9 @@
   "numpy": "2.4.6",
   "training_device": "mps",
   "batch_size": 16,
-  "opencv": "5.1.0",
   "image_size": 320,
-  "runtime_input": "global and hand RGB views; shared backbone; fresh/reused Role 1 localization",
-  "architecture": "mobilenet_v2_dual",
+  "architecture": "mobilenet_v2_dual_spatial",
+  "runtime_input": "Anatomical masked global/hand RGB views; shared MobileNetV2; global average + 2x2 spatial hand pooling",
   "training_views_per_image": 2,
   "effective_views_per_batch": 32
 }
